@@ -488,9 +488,9 @@ else
   HERMES_ANSIBLE_VERSION="$(answer_default HERMES_ANSIBLE_VERSION '')"
   if [[ "$HERMES_ANSIBLE_SETUP" == true ]]; then
     while true; do
-      HERMES_ANSIBLE_VERSION="$(prompt_value 'Ansible package version' "$(answer_default HERMES_ANSIBLE_VERSION 14.1.0)")"
+      HERMES_ANSIBLE_VERSION="$(prompt_value 'Ansible package version' "$(answer_default HERMES_ANSIBLE_VERSION 15.1.0)")"
       [[ "$HERMES_ANSIBLE_VERSION" =~ ^[0-9]+([.][0-9]+){1,2}$ ]] && break
-      printf 'Enter a package version such as 14.1.0.\n' >&2
+      printf 'Enter a package version such as 15.1.0.\n' >&2
     done
     HERMES_SSH_SETUP=true
     PROFILE_SETTING_FINAL_ORIGINS[HERMES_SSH_SETUP]='dependency: Ansible'

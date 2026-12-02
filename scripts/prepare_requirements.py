@@ -28,7 +28,7 @@ if setup or remove_when_disabled:
     lines = [line for line in lines if not ansible_requirement.match(line)]
 if setup:
     if not re.fullmatch(r"[0-9]+(?:\.[0-9]+){1,2}", version):
-        raise SystemExit("Ansible version must look like 14.1.0")
+        raise SystemExit("Ansible version must look like 15.1.0")
     if lines and lines[-1] != "":
         lines.append("")
     lines.extend(["# ansible runtime selected by HERMES_ANSIBLE_SETUP", f"ansible=={version}"])

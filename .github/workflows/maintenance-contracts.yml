@@ -38,5 +38,6 @@ jobs:
           python tests/doctor-internal-health.py
           bash tests/auth-mode-doctor.sh
           bash tests/release-final-state.sh
+          bash tests/ansible-version-default.sh
           bash -n install.sh configure.sh maintenance.sh provision-host.sh doctor.sh
           git diff --check

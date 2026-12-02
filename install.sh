@@ -417,7 +417,7 @@ prepare_defaults() {
   export HERMES_ADDON_VENV="/opt/data/addon-venv"
   export HERMES_ADDON_PYTHON_VERSION="${HERMES_ADDON_PYTHON_VERSION:-3.13}"
   export HERMES_ANSIBLE_SETUP="${HERMES_ANSIBLE_SETUP:-false}"
-  export HERMES_ANSIBLE_VERSION="${HERMES_ANSIBLE_VERSION:-14.1.0}"
+  export HERMES_ANSIBLE_VERSION="${HERMES_ANSIBLE_VERSION:-15.1.0}"
   if is_truthy "$HERMES_ANSIBLE_SETUP"; then
     export HERMES_SSH_SETUP=true
   fi
@@ -537,7 +537,7 @@ prepare_defaults() {
     case "$component_value" in true|false|TRUE|FALSE|1|0|yes|no|YES|NO|on|off|ON|OFF) ;; *) fail "component enablement values must be boolean" ;; esac
   done
   if is_truthy "$HERMES_ANSIBLE_SETUP"; then
-    [[ "$HERMES_ANSIBLE_VERSION" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]] || fail "HERMES_ANSIBLE_VERSION must look like 14.1.0"
+    [[ "$HERMES_ANSIBLE_VERSION" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]] || fail "HERMES_ANSIBLE_VERSION must look like 15.1.0"
   fi
   case "$HERMES_SSH_GENERATE_KEY" in true|false|TRUE|FALSE|1|0|yes|no|YES|NO|on|off|ON|OFF) ;; *) fail "HERMES_SSH_GENERATE_KEY must be boolean" ;; esac
   case "$HERMES_SSH_KEY_TYPE" in ed25519|rsa|ecdsa) ;; *) fail "HERMES_SSH_KEY_TYPE must be one of: ed25519, rsa, ecdsa" ;; esac

@@ -13,14 +13,19 @@ Lab-oriented Kubernetes/K3s installer for a [Hermes Agent](https://github.com/no
 
 The repository is template-driven. Deployment-specific configuration, credentials, OAuth state, kubeconfigs, rendered artifacts, and backups must remain outside Git.
 
-**Installer candidate: 3.0.0** (see [`VERSION`](VERSION) and the
-[release notes](CHANGELOG.md#v300---unreleased)). This unreleased candidate follows
-published 2.9.1. The major version marks removal of a public CLI entrypoint,
-not additional features: `maintain.sh` is removed; use `maintenance.sh` instead.
+**Installer version: 3.0.0** (see [`VERSION`](VERSION) and the
+[release notes](CHANGELOG.md#v300---2026-12-02)). The major version marks removal
+of a public CLI entrypoint: `maintain.sh` is removed; use `maintenance.sh` instead.
 There is no compatibility wrapper or symlink. Update scripts and automation that
 invoke the removed name. Installer versions
 are separate from application image versions, and updating this checkout does not
-upgrade a running instance. No tag is created by opening this PR.
+upgrade a running instance. This release-preparation PR does not create a tag or
+publish a release; those actions require review and merge first.
+
+New installations with Ansible enabled default to **15.1.0**, with Python **3.13**
+unchanged. Explicit saved pins and existing persistent addon environments are
+not upgraded by this change or by the maintenance upgrade workflow. See
+[Ansible setup](docs/ansible.md).
 
 The doctor now preserves the caller's native `KUBECONFIG`/`HOME` selection, stops
 before dependent checks if cluster access fails, and checks internal Service URLs
@@ -69,8 +74,8 @@ and contains the full implementation. Bare `upgrade` refuses to act instead of
 merely restarting images. `provision-host.sh` remains a separate enrollment
 entrypoint; the privileged helper boundary is unchanged.
 
-To review the **not yet released 3.0.0 candidate**, use a separate checkout
-(choose an unused directory; after merge use the approved main commit):
+To review the **3.0.0 release preparation**, use a separate checkout
+(choose an unused directory; after merge use the approved merge commit):
 
 ```bash
 git clone --branch refactor/single-maintenance-entrypoint --single-branch \

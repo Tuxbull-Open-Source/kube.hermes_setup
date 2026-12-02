@@ -4,12 +4,12 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
-## [v3.0.0] - Unreleased
+## [v3.0.0] - 2026-12-02
 
-Major-version candidate following published v2.9.1. Removing a public CLI
-entrypoint is a breaking change even for this lab-only project; the version bump
-does not add features or claim production readiness. No release is published by
-this PR, and no host or workload is changed.
+Release preparation following v2.9.1. Removing a public CLI entrypoint is a
+breaking change even for this lab-only project. This PR prepares the source for
+review; publication requires a separate post-merge action. No host or workload
+is changed, and this version does not claim production readiness.
 
 ### Removed
 
@@ -18,6 +18,12 @@ this PR, and no host or workload is changed.
 
 ### Changed
 
+- New installations with Ansible enabled default to `ansible==15.1.0` in the
+  installer, wizard and bundled profile requirements. Python remains `3.13`,
+  compatible with the package's declared `>=3.13` requirement and
+  `ansible-core~=2.22.1` dependency. Explicit saved pins remain authoritative;
+  this does not upgrade existing persistent addon environments or change the
+  maintenance upgrade prohibition on replacing addon packages.
 - `maintenance.sh` now contains the full existing implementation instead of
   forwarding to another shell script. Commands, safety gates and credential
   behavior are unchanged; the 2.9.1 doctor fixes remain intact.
