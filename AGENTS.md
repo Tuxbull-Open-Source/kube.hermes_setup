@@ -44,7 +44,7 @@ VERSION                           Current release version
 LICENCE                           MIT license
 configure.sh                      Interactive current_config generator and installer handoff
 install.sh                        Render/apply installer, secret creation, rollout waits
-maintain.sh                       Status, backup/restore, restart, password/token rotation
+maintenance.sh                       Status, backup/restore, restart, password/token rotation
 doctor.sh                         Health/diagnostic checks
 examples/hermes.env.example       Public example env; no real values
 manifests/hermes.yaml.tpl         Kubernetes template
@@ -107,7 +107,7 @@ grep -RInE "$SECRET_REGEX|$PRIVATE_HOST_REGEX" . \
 Run these before committing normal repo changes:
 
 ```bash
-bash -n configure.sh install.sh maintain.sh doctor.sh
+bash -n configure.sh install.sh maintenance.sh doctor.sh
 python3 -m py_compile scripts/render_template.py scripts/prepare_requirements.py
 ./tests/profile-composition.sh
 ./tests/bootstrap-soul.sh
@@ -216,12 +216,12 @@ Do not set `HERMES_WEBUI_ONBOARDING_OPEN=1` as a steady-state default. It is onl
 
 ## Password rotation rules
 
-`maintain.sh rotate-passwords` intentionally separates input modes:
+`maintenance.sh rotate-passwords` intentionally separates input modes:
 
 ```bash
-./maintain.sh rotate-passwords --prompt
-./maintain.sh rotate-passwords --generate
-./maintain.sh rotate-passwords --from-env
+./maintenance.sh rotate-passwords --prompt
+./maintenance.sh rotate-passwords --generate
+./maintenance.sh rotate-passwords --from-env
 ```
 
 Do not reintroduce behavior where interactive rotation silently reuses password values from `hermes.env`. That caused fake rotations where the old password was reapplied without asking.
@@ -230,16 +230,16 @@ Useful examples:
 
 ```bash
 # Dashboard + WebUI, lab password allowed, hidden prompt
-./maintain.sh rotate-passwords --lab --prompt
+./maintenance.sh rotate-passwords --lab --prompt
 
 # Generate a new random value
-./maintain.sh rotate-passwords --generate
+./maintenance.sh rotate-passwords --generate
 
 # CI/env-driven mode, explicit only
-DASHBOARD_AUTH_PASSWORD='...' ./maintain.sh rotate-passwords --from-env
+DASHBOARD_AUTH_PASSWORD='...' ./maintenance.sh rotate-passwords --from-env
 ```
 
-Generated password values are stored only in Kubernetes Secrets; never commit or print them. Use `./maintain.sh show-passwords` from a trusted administrator terminal when the current values are needed.
+Generated password values are stored only in Kubernetes Secrets; never commit or print them. Use `./maintenance.sh show-passwords` from a trusted administrator terminal when the current values are needed.
 
 ## Codex OAuth behavior
 

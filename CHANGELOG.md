@@ -26,6 +26,11 @@ is changed, and this version does not claim production readiness.
 
 ### Changed
 
+- Run independent addon setup from `/opt/data` rather than inheriting the Agent
+  source project's uv configuration through the image working directory. Preserve
+  explicit environment and user/system uv policy; leave Agent dependency policy
+  untouched. This fixes fresh addon resolution without disabling configuration
+  discovery or overriding release-age safeguards.
 - New installations with Ansible enabled default to `ansible==15.1.0` in the
   installer, wizard and bundled profile requirements. Python remains `3.13`,
   compatible with the package's declared `>=3.13` requirement and

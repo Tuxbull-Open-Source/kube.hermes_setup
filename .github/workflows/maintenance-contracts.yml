@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
           python-version: '3.12'
-      - run: python -m pip install PyYAML==6.0.3
+      - run: python -m pip install PyYAML==6.0.3 uv==0.11.32
       - name: Reject private installation artifacts
         run: python tests/private-artifact-boundary.py
       - name: Mocked contracts only; no cluster access
@@ -38,6 +38,7 @@ jobs:
           python tests/doctor-internal-health.py
           bash tests/auth-mode-doctor.sh
           bash tests/release-final-state.sh
+          python tests/addon-working-context.py
           bash tests/ansible-version-default.sh
           bash -n install.sh configure.sh maintenance.sh provision-host.sh doctor.sh
           git diff --check

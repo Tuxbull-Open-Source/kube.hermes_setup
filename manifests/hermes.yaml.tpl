@@ -218,6 +218,10 @@ spec:
               fi
             fi
             if [ -f /tmp/hermes-bootstrap/addons/requirements.txt ]; then
+              (
+              # Addons are independent of the image's Agent project and uv policy.
+              # Keep explicit environment and user/system uv configuration active.
+              cd /opt/data
               mkdir -p "$HERMES_UV_DIR/bin" "$UV_PYTHON_INSTALL_DIR" "$UV_CACHE_DIR" /opt/data/.local/bin
               if [ ! -x "$HERMES_UV_DIR/bin/uv" ]; then
                 command -v curl >/dev/null 2>&1 || { echo "curl is required to install uv" >&2; exit 1; }
@@ -243,6 +247,7 @@ spec:
               if [ "${HERMES_PROFILE_REQUIREMENTS_SELECTED}" = "true" ] && [ "${HERMES_ANSIBLE_SETUP}" = "false" ]; then
                 uv pip uninstall --python "$HERMES_ADDON_VENV/bin/python" ansible ansible-core
               fi
+              )
             fi
             rm -rf /tmp/hermes-bootstrap
           fi

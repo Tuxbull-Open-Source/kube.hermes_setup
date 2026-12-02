@@ -137,6 +137,15 @@ The init Job:
 4. installs the declared requirements; and
 5. makes its `bin` directory available to Agent, Dashboard, WebUI, and terminal subprocesses.
 
+Addon setup runs in a subshell with working directory `/opt/data`, not the
+image's `/opt/hermes` Agent project. uv discovers project configuration from its
+working directory, independently of `--python`. The Agent's project-local
+release-age policy belongs to its own dependency resolution and remains unchanged;
+it must not accidentally govern the separate addon environment. Explicit `UV_*`
+settings and user/system uv configuration still apply, including an operator's
+release-age policy. No `--no-config` or release-age override is used. See
+[uv configuration discovery](https://docs.astral.sh/uv/concepts/configuration-files/).
+
 Pin versions and hashes according to your supply-chain policy. Rerunning `install.sh` invokes `uv pip install -r` without `--upgrade`: it installs missing packages and changes installed versions only as needed to satisfy the current constraints; it does not otherwise seek newer releases. The operation is not an exact environment synchronization:
 
 - before requirements are installed, `python -m pip install --upgrade pip` runs unconditionally, so pip itself is upgraded on every addon-enabled run;
