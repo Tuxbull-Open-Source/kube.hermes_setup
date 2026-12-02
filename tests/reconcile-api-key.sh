@@ -121,7 +121,7 @@ run_reconcile() {
   HERMES_RUNTIME_GID="$(id -g)" \
   HERMES_DASHBOARD_ENABLED=true \
   HERMES_WEBUI_ENABLED=true \
-  "$@" "$ROOT_DIR/maintain.sh" reconcile-api-key --source secret
+  "$@" "$ROOT_DIR/maintenance.sh" reconcile-api-key --source secret
 }
 
 : > "$TMP_DIR/kubectl.calls"
@@ -211,7 +211,7 @@ done
 
 : > "$TMP_DIR/invalid.calls"
 if PATH="$TMP_DIR/bin:$PATH" ENV_FILE=/dev/null FAKE_KUBECTL_CALLS="$TMP_DIR/invalid.calls" \
-  "$ROOT_DIR/maintain.sh" reconcile-api-key --source persistent >/dev/null 2>&1; then
+  "$ROOT_DIR/maintenance.sh" reconcile-api-key --source persistent >/dev/null 2>&1; then
   printf 'unsupported reconciliation source unexpectedly accepted\n' >&2
   exit 1
 fi

@@ -47,7 +47,7 @@ This follows Browserless' documented direct CDP connection path. The endpoint is
 
 ## Authentication
 
-`./maintain.sh show-passwords` retrieves and decodes the three credential Secrets for an authorized administrator. It prints the values to the terminal and therefore must only be used from a trusted terminal; never capture, paste, log, or share its output. The command does not write credentials to local files.
+`./maintenance.sh show-passwords` retrieves and decodes the three credential Secrets for an authorized administrator. It prints the values to the terminal and therefore must only be used from a trusted terminal; never capture, paste, log, or share its output. The command does not write credentials to local files.
 
 The setup supports mutually exclusive local-password and external-OIDC application authentication:
 
@@ -88,7 +88,7 @@ See [backup ownership](operations.md#backup-and-recovery-operator-owned-velero).
 
 ## Password policy
 
-`maintain.sh rotate-passwords` defaults to production policy:
+`maintenance.sh rotate-passwords` defaults to production policy:
 
 - minimum 14 characters;
 - lower-case, upper-case, digit, and symbol required;
@@ -97,9 +97,9 @@ See [backup ownership](operations.md#backup-and-recovery-operator-owned-velero).
 For lab systems only:
 
 ```bash
-./maintain.sh rotate-passwords --lab
+./maintenance.sh rotate-passwords --lab
 # or
-HERMES_PASSWORD_POLICY=lab ./maintain.sh rotate-passwords
+HERMES_PASSWORD_POLICY=lab ./maintenance.sh rotate-passwords
 ```
 
 The scripts avoid passing plaintext passwords as command-line arguments to `openssl` or `kubectl`.
@@ -109,7 +109,7 @@ The scripts avoid passing plaintext passwords as command-line arguments to `open
 `install.sh` and generated-password rotation do not write plaintext credentials to local files and do not print credential values. Credentials are stored only in Kubernetes Secrets. Authorized operators can retrieve the current values when needed, for example:
 
 ```bash
-./maintain.sh show-passwords
+./maintenance.sh show-passwords
 ```
 
 `current_config/`, `configuration_answers`, and `.rendered/` remain Git-ignored because they can contain other sensitive configuration, but they must not be used as credential stores.
@@ -144,9 +144,9 @@ Hermes Agent refuses to start the API server when `API_SERVER_KEY` is a placehol
 
 Because the resolved values are persisted as unquoted dotenv/shell assignments on the shared PVC, explicit, reused, and reconciled API keys are restricted to `[A-Za-z0-9._:/+=@%-]`, while Browserless tokens use the URL-query-safe subset `[A-Za-z0-9._:/=@-]`. Whitespace, `#`, `~`, `+`, `%`, control characters, non-ASCII bytes, command substitutions, and other shell- or query-sensitive characters are rejected rather than normalized. Dashboard passwords and usernames are not subject to this persistence-specific alphabet restriction.
 
-External OIDC authenticates human access to Dashboard and WebUI; it does not replace the Bearer key used by those consumers to call the internal Agent API. After a manual or external PVC migration, run `maintain.sh reconcile-api-key --source secret` so a migrated `/opt/data/.env` cannot keep an older API key authoritative after the Kubernetes Secret has been rotated. The reconciliation path never renders or prints the key and verifies real authenticated API access after the coordinated rollout.
+External OIDC authenticates human access to Dashboard and WebUI; it does not replace the Bearer key used by those consumers to call the internal Agent API. After a manual or external PVC migration, run `maintenance.sh reconcile-api-key --source secret` so a migrated `/opt/data/.env` cannot keep an older API key authoritative after the Kubernetes Secret has been rotated. The reconciliation path never renders or prints the key and verifies real authenticated API access after the coordinated rollout.
 
-Browserless has the same persistent-precedence boundary across both `/opt/data/.env` and profile `.env` files. After an external PVC migration, run `maintain.sh reconcile-browser-token --source secret`. It first proves `hermes-browser-token` and `hermes-browser-cdp` agree, rejects symlinked profile roots/directories/`.env` targets, then synchronizes existing persistent overrides without exposing the URL/token and verifies `Browser.getVersion` from each enabled consumer. `rotate-browser-token` invokes this path automatically.
+Browserless has the same persistent-precedence boundary across both `/opt/data/.env` and profile `.env` files. After an external PVC migration, run `maintenance.sh reconcile-browser-token --source secret`. It first proves `hermes-browser-token` and `hermes-browser-cdp` agree, rejects symlinked profile roots/directories/`.env` targets, then synchronizes existing persistent overrides without exposing the URL/token and verifies `Browser.getVersion` from each enabled consumer. `rotate-browser-token` invokes this path automatically.
 
 ## Bootstrap data
 

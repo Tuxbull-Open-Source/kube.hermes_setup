@@ -890,14 +890,14 @@ Runtime credentials were applied through Kubernetes Secrets.
 No credential values were stored locally or printed during installation.
 Show the credentials later, when needed, with the administrator-only maintenance command:
 
-  ./maintain.sh show-passwords
+  ./maintenance.sh show-passwords
 EOF
   if [[ "$HERMES_AUTH_MODE" == local-password ]]; then
     cat <<'EOF'
 
 Rotate the local Dashboard/WebUI password later with:
 
-  ./maintain.sh rotate-passwords
+  ./maintenance.sh rotate-passwords
 EOF
   fi
   cat <<EOF

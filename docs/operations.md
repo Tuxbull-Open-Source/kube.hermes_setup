@@ -8,7 +8,7 @@ use `maintenance.sh status` and the host workflow instead.
 ## Status
 
 ```bash
-./maintain.sh status
+./maintenance.sh status
 ./doctor.sh
 ```
 
@@ -50,7 +50,7 @@ printed. These checks do not replace authenticated browser acceptance testing.
 ## Restart
 
 ```bash
-./maintain.sh restart
+./maintenance.sh restart
 ```
 
 ## Upgrade
@@ -75,8 +75,13 @@ For host-supervised upgrades, provision the checkout binding using the
 ```
 
 Use the exact plan ID returned by preparation. Bare `upgrade` no longer aliases
-`restart`; it refuses to guess an instance. The literal `maintenance.sh` spelling
-is a compatibility launcher for `maintain.sh`.
+`restart`; it refuses to guess an instance. `maintenance.sh` is the single
+maintenance implementation. Starting with the unreleased 3.0.0 candidate, the
+former `maintain.sh` entrypoint is removed: update automation to `maintenance.sh`.
+There is no compatibility wrapper or symlink. Source updates still require the
+reviewed staging and explicit `provision-host.sh --revision` enrollment described
+in the [administrator guide](host-maintenance.md#administrator-provisioning-and-trust-boundary);
+pulling source alone does not refresh the protected binding.
 
 ## Backup and recovery (operator-owned Velero)
 
@@ -116,7 +121,7 @@ Normal installs synchronize `Secret/hermes-api-server` into persistent `/opt/dat
 After externally restoring or copying PVC data, make the Kubernetes Secret authoritative with:
 
 ```bash
-./maintain.sh reconcile-api-key --source secret
+./maintenance.sh reconcile-api-key --source secret
 ./doctor.sh
 ```
 
@@ -135,7 +140,7 @@ A copied `/opt/data/.env` or `/opt/data/profiles/<name>/.env` can retain the sou
 After any manual or external PVC migration, make the destination Browserless Secrets authoritative:
 
 ```bash
-./maintain.sh reconcile-browser-token --source secret
+./maintenance.sh reconcile-browser-token --source secret
 ./doctor.sh
 ```
 
@@ -155,7 +160,7 @@ The recommended configuration lifecycle is:
 
 When `configuration_answers` already exists, starting `./configure.sh` interactively offers to reuse it. Answer `y` to pre-seed the interactive questions with the saved non-secret answers; pressing Enter accepts each saved value, while entering a new value overrides it. Answer `n` to use the normal built-in defaults instead. In both cases the questions remain interactive. Use `--from-answers` only for non-interactive replay without the questions.
 
-The operational scripts resolve configuration in this order: an explicit `ENV_FILE`, root `hermes.env` when it exists, then wizard-generated `current_config/hermes.env`. Therefore bare `./doctor.sh` and `./maintain.sh` commands work after the wizard while preserving compatibility with manual root configuration.
+The operational scripts resolve configuration in this order: an explicit `ENV_FILE`, root `hermes.env` when it exists, then wizard-generated `current_config/hermes.env`. Therefore bare `./doctor.sh` and `./maintenance.sh` commands work after the wizard while preserving compatibility with manual root configuration.
 
 ## Authentication mode
 
@@ -166,7 +171,7 @@ The wizard asks for an authentication mode (`local-password` or `external-oidc`)
 When the wizard password prompt is left empty, the password is generated only when `install.sh` runs. It is intentionally absent from `hermes.env` and `configuration_answers`. The installer applies generated and reused values directly to Kubernetes Secrets; it does not store or print plaintext credentials locally. Authorized operators can retrieve all configured credentials with:
 
 ```bash
-./maintain.sh show-passwords
+./maintenance.sh show-passwords
 ```
 
 On the first installation, missing credentials are generated. On later installations, blank values reuse existing Kubernetes Secrets; explicit non-empty values override them. Kubernetes lookup or malformed-Secret errors fail closed rather than rotating credentials implicitly. Use the maintenance rotation commands for deliberate changes.
@@ -217,14 +222,14 @@ Use `HERMES_BOOTSTRAP_MODE=missing` for normal installs/upgrades. In this mode, 
 Use the following command to check all three Kubernetes credential Secrets:
 
 ```bash
-./maintain.sh show-passwords
+./maintenance.sh show-passwords
 ```
 
 It runs one `kubectl get secret` query for each of the Dashboard/WebUI password, API server key, and Browserless token, decodes the values, and prints them. Use this only from a trusted administrator terminal; terminal history, scrollback, logs, screen sharing, and transcripts can expose the credentials. The command does not write the values to local files.
 
 ## Password rotation
 
-`maintain.sh rotate-passwords` rotates the shared password for the enabled Dashboard and/or WebUI components and supports three explicit input modes:
+`maintenance.sh rotate-passwords` rotates the shared password for the enabled Dashboard and/or WebUI components and supports three explicit input modes:
 
 1. **Interactive hidden prompts** with `--prompt` — default when stdin is a TTY.
 2. **Generated value** with `--generate` — stores the new random value only in the Kubernetes Secret.
@@ -235,42 +240,42 @@ Important: interactive rotation does **not** silently reuse password values from
 Interactive rotation:
 
 ```bash
-./maintain.sh rotate-passwords --prompt
+./maintenance.sh rotate-passwords --prompt
 ```
 
 Dashboard + WebUI, lab password allowed:
 
 ```bash
-./maintain.sh rotate-passwords --lab --prompt
+./maintenance.sh rotate-passwords --lab --prompt
 ```
 
 Generate a new random value:
 
 ```bash
-./maintain.sh rotate-passwords --generate
+./maintenance.sh rotate-passwords --generate
 ```
 
 Environment-driven rotation:
 
 ```bash
-DASHBOARD_AUTH_USER=admin DASHBOARD_AUTH_PASSWORD='use-a-long-random-value' ./maintain.sh rotate-passwords --from-env
+DASHBOARD_AUTH_USER=admin DASHBOARD_AUTH_PASSWORD='use-a-long-random-value' ./maintenance.sh rotate-passwords --from-env
 ```
 
 Production policy rejects weak passwords by default. Use `--lab`, `HERMES_PASSWORD_POLICY=lab`, or `HERMES_ALLOW_WEAK_PASSWORD=true` only for lab systems.
 
-Plaintext passwords are not stored locally or printed for any rotation mode. The generated value is stored only in Kubernetes Secret `hermes-dashboard-auth`. Use `./maintain.sh show-passwords` from a trusted administrator terminal when the current values are needed.
+Plaintext passwords are not stored locally or printed for any rotation mode. The generated value is stored only in Kubernetes Secret `hermes-dashboard-auth`. Use `./maintenance.sh show-passwords` from a trusted administrator terminal when the current values are needed.
 
 ## Browser token rotation
 
 ```bash
-./maintain.sh rotate-browser-token
+./maintenance.sh rotate-browser-token
 ./doctor.sh
 ```
 
 Bare `rotate-browser-token` and explicit `--generate` always generate a fresh random token; they never reuse `BROWSER_TOKEN` loaded from `hermes.env`. Non-interactive automation may provide a deliberate value only through the process environment and `--from-env`:
 
 ```bash
-BROWSER_TOKEN='use-a-url-safe-random-value' ./maintain.sh rotate-browser-token --from-env
+BROWSER_TOKEN='use-a-url-safe-random-value' ./maintenance.sh rotate-browser-token --from-env
 ```
 
 Rotation snapshots the previous matching Secret values into private temporary files before updating either resource. If either Kubernetes update fails, it restores both previous values and does not restart workloads; a rollback failure is reported as critical and requires restoration from the protected application backup. After a successful pair update, rotation invokes the same persistent/profile convergence and verified rollout path as `reconcile-browser-token`; it also recreates Browserless so the new server token and all consumers become active together. Do not patch one Browserless Secret independently.
@@ -312,7 +317,7 @@ The WebUI container receives:
 HERMES_WEBUI_PASSWORD <- secret/hermes-dashboard-auth:password
 ```
 
-So the WebUI login password is the same value as `DASHBOARD_AUTH_PASSWORD`. This avoids the remote first-password setup gate safely because WebUI auth is enabled at startup. When `maintain.sh rotate-passwords` rotates the dashboard password, it also restarts `hermes-webui` so the env-backed Secret value is reloaded.
+So the WebUI login password is the same value as `DASHBOARD_AUTH_PASSWORD`. This avoids the remote first-password setup gate safely because WebUI auth is enabled at startup. When `maintenance.sh rotate-passwords` rotates the dashboard password, it also restarts `hermes-webui` so the env-backed Secret value is reloaded.
 
 ## Authentication session lifetimes
 

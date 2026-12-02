@@ -28,7 +28,7 @@ class MaintenanceContract(unittest.TestCase):
 
     def run_cli(self, *args):
         return subprocess.run(
-            ["bash", str(ROOT / "maintain.sh"), *args], env=self.env,
+            ["bash", str(ROOT / "maintenance.sh"), *args], env=self.env,
             text=True, capture_output=True, timeout=15,
         )
 
@@ -48,13 +48,39 @@ class MaintenanceContract(unittest.TestCase):
         result = self.run_cli("--help")
         self.assertEqual(result.returncode, 0, result.stderr)
         for command in ("extract",):
-            self.assertNotIn(f"./maintain.sh {command}", result.stdout)
+            self.assertNotIn(f"./maintenance.sh {command}", result.stdout)
         for option in ("--data-only", "--password-file", "--password-stdin", "--full", "--component"):
             self.assertNotIn(option, result.stdout)
         for command in ("status", "restart", "upgrade", "backup", "list-backups", "restore", "show-passwords", "rotate-passwords",
                         "rotate-browser-token", "reconcile-api-key", "reconcile-browser-token"):
-            self.assertIn(f"./maintain.sh {command}", result.stdout)
+            self.assertIn(f"./maintenance.sh {command}", result.stdout)
         self.assertFalse(self.calls.exists())
+
+    def test_host_command_routing_with_isolated_helper(self):
+        # Substitute only fixed executable paths in a disposable copy. Never
+        # install a helper or invoke real sudo/cluster commands from this test.
+        helper = self.directory / 'host-helper'
+        helper.write_text('#!/bin/sh\nexit 0\n')
+        helper.chmod(0o700)
+        sudo = self.directory / 'sudo'
+        sudo.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$CALLS"\n')
+        sudo.chmod(0o700)
+        launcher = self.directory / 'maintenance.sh'
+        source = (ROOT / 'maintenance.sh').read_text()
+        launcher.write_text(source.replace('/usr/local/libexec/hermes-maintenance-v2.py',
+                                           str(helper)).replace('/usr/bin/sudo', str(sudo)))
+        launcher.chmod(0o700)
+        env = {key: value for key, value in self.env.items() if key != 'ENV_FILE'}
+        for args in [('status',), ('plan', '--latest-stable'), ('render',),
+                     ('upgrade', 'reviewed-plan'), ('logs', 'operation'),
+                     ('backup',), ('list-backups',),
+                     ('restore', 'exact-backup', '--accept-data-loss')]:
+            with self.subTest(args=args):
+                result = subprocess.run([str(launcher), *args], env=env,
+                                        capture_output=True, text=True, timeout=15)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(self.calls.read_text().splitlines(),
+                                 [str(helper), '--checkout', str(self.directory), *args])
 
     def test_native_recovery_rejects_legacy_options_before_host_access(self):
         import sys

@@ -1,7 +1,10 @@
 # Repository-owned host maintenance and recovery
 
-The 2.9.0 candidate keeps **all project-specific execution code in this repository**.
-`maintain.sh` is canonical; `maintenance.sh` is its compatibility launcher.
+The installer keeps **all project-specific execution code in this repository**.
+In the unreleased 3.0.0 candidate, `maintenance.sh` is the single maintenance script
+with the full implementation. The former `maintain.sh` entrypoint is removed,
+without a wrapper or symlink; update callers to `maintenance.sh`.
+`provision-host.sh` remains the distinct enrollment entrypoint.
 There is no configurable external Python recovery backend. Root-protected installed
 copies are built from an explicitly reviewed commit, not maintained separately.
 

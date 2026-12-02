@@ -13,9 +13,12 @@ Lab-oriented Kubernetes/K3s installer for a [Hermes Agent](https://github.com/no
 
 The repository is template-driven. Deployment-specific configuration, credentials, OAuth state, kubeconfigs, rendered artifacts, and backups must remain outside Git.
 
-**Installer candidate: 2.9.1** (see [`VERSION`](VERSION) and the
-[release notes](CHANGELOG.md#v291---unreleased)). This patch candidate follows the
-published 2.9.0 release; 2.9.1 is not yet a published release. Installer versions
+**Installer candidate: 3.0.0** (see [`VERSION`](VERSION) and the
+[release notes](CHANGELOG.md#v300---unreleased)). This unreleased candidate follows
+published 2.9.1. The major version marks removal of a public CLI entrypoint,
+not additional features: `maintain.sh` is removed; use `maintenance.sh` instead.
+There is no compatibility wrapper or symlink. Update scripts and automation that
+invoke the removed name. Installer versions
 are separate from application image versions, and updating this checkout does not
 upgrade a running instance. No tag is created by opening this PR.
 
@@ -61,15 +64,16 @@ Before testing this lab setup, read the security, operations, and QA guides:
 For an existing 2.7.x or 2.8.0-candidate installation, **do not rerun the wizard**
 to adopt this feature. Retain private configuration and legacy recovery evidence.
 All new project recovery code now comes from this repository; external backend
-bindings must be reenrolled. The canonical
-implementation is `maintain.sh`; the literal `maintenance.sh` is its compatibility
-launcher. Bare `upgrade` now refuses to act instead of merely restarting images.
+bindings must be reenrolled. `maintenance.sh` is the single maintenance script
+and contains the full implementation. Bare `upgrade` refuses to act instead of
+merely restarting images. `provision-host.sh` remains a separate enrollment
+entrypoint; the privileged helper boundary is unchanged.
 
-To review the **not yet released 2.9.0 candidate**, use a separate checkout
+To review the **not yet released 3.0.0 candidate**, use a separate checkout
 (choose an unused directory; after merge use the approved main commit):
 
 ```bash
-git clone --branch feat/repository-owned-velero-maintenance --single-branch \
+git clone --branch refactor/single-maintenance-entrypoint --single-branch \
   https://github.com/Tuxbull-Open-Source/kube.hermes_setup.git kube.hermes_setup-review
 cd kube.hermes_setup-review
 git log -1 --oneline
@@ -211,8 +215,7 @@ Additional references:
 |---|---|
 | `./configure.sh` | Create or intentionally regenerate local configuration |
 | `./install.sh` | Validate, render, apply, and verify the stack |
-| `./maintain.sh` | Canonical maintenance implementation; checkout-bound upgrades or legacy ENV_FILE operations |
-| `./maintenance.sh --help` | Compatibility launcher: host status, plan/render, upgrade PLAN, logs PLAN |
+| `./maintenance.sh --help` | Single maintenance entrypoint: status, plan/render, upgrade, backup/restore and credential operations |
 | `./doctor.sh` | Run deployment diagnostics |
 
 ## Acknowledgements

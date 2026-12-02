@@ -200,7 +200,7 @@ This step is complete when exactly one `GITHUB_TOKEN` assignment exists in `/opt
 A newly written `.env` file may not retroactively alter the environment of already-running processes. Prefer starting a new Hermes session after installation. If the deployment or local integration explicitly reads `/opt/data/.env` only at process startup, restart the relevant deployments through the repository's supported operation:
 
 ```bash
-./maintain.sh restart
+./maintenance.sh restart
 ```
 
 Do not restart a production installation without user authorization. Do not inject the token into a Kubernetes ConfigMap. If a direct shell test is needed, source `/opt/data/.env` only inside that shell and never enable command tracing:

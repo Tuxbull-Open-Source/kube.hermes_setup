@@ -4,10 +4,35 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
-## [v2.9.1] - Unreleased
+## [v3.0.0] - Unreleased
 
-Patch release candidate following published v2.9.0. No tag, release publication,
-application image upgrade or workload rollout is included in this PR.
+Major-version candidate following published v2.9.1. Removing a public CLI
+entrypoint is a breaking change even for this lab-only project; the version bump
+does not add features or claim production readiness. No release is published by
+this PR, and no host or workload is changed.
+
+### Removed
+
+- Removed `maintain.sh`, without a compatibility wrapper or symlink. Existing
+  callers must replace `./maintain.sh` with `./maintenance.sh`.
+
+### Changed
+
+- `maintenance.sh` now contains the full existing implementation instead of
+  forwarding to another shell script. Commands, safety gates and credential
+  behavior are unchanged; the 2.9.1 doctor fixes remain intact.
+- Active command examples, installer hints, tests and CI use the canonical name.
+  Historical changelog references retain the names used by those releases.
+- `provision-host.sh` and the privileged Python helpers remain separate and
+  unchanged. As with other source updates, an administrator must review and stage
+  the new commit before explicit checkout reenrollment; pulling alone does not
+  refresh the protected source binding. No automatic enrollment is introduced.
+
+## [v2.9.1] - 2026-12-02
+
+Published as [v2.9.1](https://github.com/Tuxbull-Open-Source/kube.hermes_setup/releases/tag/v2.9.1).
+This patch follows v2.9.0; publication does not upgrade application images or
+roll out workloads.
 
 ### Fixed
 
