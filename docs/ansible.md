@@ -9,6 +9,12 @@ unchanged. Updating the checkout or using the maintenance upgrade workflow does
 not upgrade an existing persistent addon environment; maintenance upgrades retain
 their existing prohibition on replacing addon packages.
 
+For an explicitly approved update of an existing addon venv, follow the
+[manual addon update with full-instance rollback](persistent-software.md#manual-addon-update-with-full-instance-rollback):
+first complete a native cold backup of both PVCs, then update the selected pin
+with consumers idle. Recovery intentionally restores the full instance, not only
+Ansible; no new package rollback mechanism is needed.
+
 ## Install Ansible into the persistent addon venv
 
 The wizard enables the Ansible package, workspace seed, SSH key setup, and `ANSIBLE_CONFIG` together and asks for the package version:

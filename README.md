@@ -193,6 +193,11 @@ Installing software does not automatically make it an Agent capability. Reusable
 
 Persistence does not mean every path is immutable: installer-managed runtimes are validated, repaired, updated, or rebuilt from declarative inputs and trusted images. See [Persistent software and addon architecture](docs/persistent-software.md) for ownership, paths, consumers, skill/tool integration, upgrade behavior, backup boundaries, and supported installation methods.
 
+For an existing addon environment, see the operator-approved
+[manual addon update with full-instance rollback](docs/persistent-software.md#manual-addon-update-with-full-instance-rollback):
+a completed native two-PVC cold backup precedes the targeted package update;
+intentional recovery restores the whole instance and discards subsequent writes.
+
 ## Documentation
 
 | Guide | Purpose |

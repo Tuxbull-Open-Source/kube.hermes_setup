@@ -11,6 +11,14 @@ breaking change even for this lab-only project. This PR prepares the source for
 review; publication requires a separate post-merge action. No host or workload
 is changed, and this version does not claim production readiness.
 
+### Documentation
+
+- Documented an operator-approved manual persistent-addon update workflow with
+  a completed, sealed, eligible native two-PVC cold backup and intentional
+  full-instance restore as rollback. Includes independent host recovery access,
+  consumer coordination, targeted version pins and explicit loss of later writes;
+  no automatic addon upgrade or new rollback framework is introduced.
+
 ### Removed
 
 - Removed `maintain.sh`, without a compatibility wrapper or symlink. Existing

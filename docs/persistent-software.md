@@ -150,6 +150,132 @@ Requirements are therefore the supported reproducibility input, not an exact-pru
 
 Do not install packages into `/opt/hermes/.venv`; that environment belongs to the image and can be replaced on every rollout.
 
+## Manual addon update with full-instance rollback
+
+An explicitly operator-approved manual update of `/opt/data/addon-venv` is a
+supported maintenance route for persistent addons such as Ansible. It is **not**
+an application-image upgrade and is not performed by `maintenance.sh upgrade`.
+The rollback chosen here is deliberately a **full restore of both PVCs and the
+instance resources**, not a package downgrade or a new package rollback system.
+Agree to that recovery scope before starting.
+
+### 1. Prepare independent recovery access and a cold backup
+
+Keep an independent host SSH/admin terminal available, with working existing
+sudo rights and the enrolled checkout. Do not rely on a terminal inside Hermes
+or its WebUI: cold backup stops writers temporarily, and full restore removes the
+namespace, including the WebUI and any container terminal. Verify the
+[host prerequisites and enrollment](host-maintenance.md#administrator-provisioning-and-trust-boundary)
+first. Use the one checkout bound to this instance's namespace, not another
+checkout, an `ENV_FILE` override, or a namespace selector.
+
+In that **host terminal**, as the normal checkout operator:
+
+```bash
+read -r -p 'Absolute path to the enrolled installer checkout: ' CHECKOUT
+cd -- "${CHECKOUT:?An enrolled checkout is required}" || exit 1
+./maintenance.sh status
+./maintenance.sh list-backups
+# Approved downtime: no backup arguments or additional flags are required.
+./maintenance.sh backup
+read -r -p 'Backup operation ID printed above: ' BACKUP_OPERATION
+./maintenance.sh logs "${BACKUP_OPERATION:?Operation ID is required}"
+```
+
+Backup runs asynchronously under systemd. Repeat `logs "$BACKUP_OPERATION"`
+through `./maintenance.sh` until its durable phase is
+`backup-complete; original replicas resumed`. Check native volume progress: the
+backup and **both** `home` and `workspace` filesystem records must be `Completed`,
+and the backup must be sealed. Then run:
+
+```bash
+./maintenance.sh list-backups
+./maintenance.sh status
+```
+
+Require the new backup to be eligible for this checkout/instance and record its
+exact name privately. A started service, a resource-only backup, or one completed
+PVC is insufficient. The backend stops writers, captures both PVCs, removes the
+helper and resumes the original replicas automatically; it seals the backup only
+after successful resume. There is no separate routine resume command. If a gate
+fails, stop and inspect the operation's recovery metadata rather than forcing
+writers back up. See [cold backup semantics](host-maintenance.md#cold-backup-and-listing).
+
+### 2. Update only the approved packages in the running runtime
+
+After successful backup/resume, coordinate a maintenance window across Agent,
+Dashboard and WebUI. Stop or finish Ansible jobs and other addon consumers, and
+prevent cron, agents, users and external automation from starting new ones until
+verification finishes. Also exclude concurrent provisioning and package installs.
+The backup's temporary writer stop does **not** automatically pause addon consumers
+for this later manual update. Keep the runtime container used for the shell
+running; do not scale it to zero and then try to exec into it. If addon use cannot
+be excluded safely, defer the update.
+
+In an existing **runtime shell** with access to the shared PVC, for the explicitly
+chosen Ansible version:
+
+```bash
+cd /opt/data || exit 1
+. addon-venv/bin/activate || exit 1
+python --version
+uv pip install --upgrade 'ansible==15.1.0' &&
+  uv pip check &&
+  ansible --version
+```
+
+Use the persistent addon interpreter (Ansible 15.1.0 requires Python >=3.13), not
+`/opt/hermes/.venv` or system Python. Working from `/opt/data` avoids inheriting
+the image's `/opt/hermes` Agent project configuration; do not globally disable
+uv security or dependency-age policy. Honor any policy intentionally configured
+for the addon environment. Prefer reviewed target pins, not a blanket upgrade of
+every name from `pip freeze`. A successful resolver and `uv pip check` do not prove
+all plugins, collections or workloads compatible. Verify the reported interpreter,
+Ansible/core versions, required imports and a safe representative local workload;
+check each actual consumer before releasing the maintenance window. This example
+does not authorize running playbooks against managed hosts.
+
+The manual version persists across Pod replacement, but does not update saved
+installer inputs. Record the accepted version in the authoritative requirements
+or `HERMES_ANSIBLE_VERSION` through the normal reviewed configuration workflow for
+the next reinstall; otherwise provisioning may enforce the previous pin. Do not
+hand-edit protected snapshots or bypass configuration-drift checks. Configuration
+changes on an enrolled checkout require the existing
+[trusted provisioning/reenrollment workflow](host-maintenance.md#administrator-provisioning-and-trust-boundary),
+not a new maintenance profile. No reinstall is needed merely to retain the manual
+PVC change. A separate venv archive or package snapshot is not required for this
+full-instance recovery strategy; an old-version inventory is optional metadata.
+
+### 3. If needed, intentionally restore the full instance
+
+**Full restore loses all changes since the selected backup**, not just the addon
+update: chats, sessions, configuration, skills, credentials and workspace changes
+on both PVCs are rewound along with the backed-up instance resources. This cannot
+undo external actions already performed by Ansible or other integrations.
+
+Return to the independent **host terminal** in the same enrolled checkout. Review
+`list-backups` and select the latest completed, sealed, eligible native backup from
+before the update for this same instance. Do not copy an old example name, choose
+a foreign backup or select the restore worker's safety-only checkpoint.
+
+```bash
+./maintenance.sh list-backups
+read -r -p 'Exact reviewed pre-update eligible backup name: ' BACKUP_NAME
+# Explicitly accepted full-instance data loss, not a package-only rollback:
+./maintenance.sh restore "${BACKUP_NAME:?Exact backup name is required}" --accept-data-loss
+read -r -p 'Restore operation ID printed above: ' RESTORE_OPERATION
+./maintenance.sh logs "${RESTORE_OPERATION:?Operation ID is required}"
+```
+
+Repeat `./maintenance.sh logs "$RESTORE_OPERATION"` until completion or failure;
+`status` takes no operation ID and a launch response is not completion. The native
+worker creates its safety-only checkpoint, replaces the namespace and both PVCs,
+verifies restored data coverage and resumes the application. Do not blindly retry
+a failed restore. Follow the [restore completion and reenrollment requirements](host-maintenance.md#restore-and-recovery-limits),
+then verify login, logical data, addon versions and required capabilities before
+allowing normal jobs again. This is operator-triggered recovery, never automatic
+rollback on a failed package command.
+
 ## Node.js, npm, and npx
 
 Node.js, npm, and npx are always-on infrastructure. There is no `HERMES_NPX_SETUP` feature toggle in current releases.
@@ -276,7 +402,9 @@ when reconstruction is required, then run `doctor.sh` and capability-specific te
 If the recovered Node `current` pointer is missing or invalid, initialization can
 rebuild it and previous rollback history is discarded until a later transition.
 Keep project dependency recovery and sensitive credentials under the operator's
-runbook; this installer does not implement Velero backup selection or restore.
+runbook. The enrolled repository host-maintenance backend implements exact-name
+backup selection and full-instance restore; it does not provision Velero itself.
+See the [manual addon recovery workflow](#manual-addon-update-with-full-instance-rollback).
 
 ## Decision guide
 

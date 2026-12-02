@@ -197,6 +197,12 @@ backups may select the namespace without being eligible. Unsealed, incomplete,
 expired, foreign-instance or incompatible legacy backups are never silently
 adopted. Listings do not claim application-level restore testing.
 
+For a manual persistent-package change after backup/resume, use the
+[addon update runbook](persistent-software.md#manual-addon-update-with-full-instance-rollback).
+It separates the independent host recovery terminal from the runtime package shell
+and explicitly accepts full-instance restore as rollback. Native image upgrades
+still do not update addon packages.
+
 ### Restore and recovery limits
 
 `restore EXACT_BACKUP_NAME --accept-data-loss` is destructive and loses writes
