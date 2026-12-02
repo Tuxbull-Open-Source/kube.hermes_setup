@@ -12,6 +12,41 @@ use `maintenance.sh status` and the host workflow instead.
 ./doctor.sh
 ```
 
+## Doctor diagnostics
+
+```bash
+# Native kubectl selection: caller KUBECONFIG, or $HOME/.kube/config when unset/empty.
+ENV_FILE=./current_config/hermes.env ./doctor.sh
+# An explicit operator kubeconfig can still be selected in the calling environment.
+KUBECONFIG="$HOME/.kube/config" ENV_FILE=./current_config/hermes.env ./doctor.sh
+```
+
+Doctor ignores `HOME` and `KUBECONFIG` assignments inside the installer env file.
+Kubectl retains its native path-list merge behavior; doctor does not rewrite it or
+substitute the privileged maintenance worker's kubeconfig. Confirm your intended
+context yourself: this preflight is not a cluster-identity guard. Each preflight
+command has a 20-second outer limit; the namespace request also has a 10-second
+request timeout. Missing namespace and access/configuration errors stop dependent
+checks. Errors report a sanitized category and the selected local config path,
+not credential-plugin stderr; redact local paths before sharing diagnostics.
+
+Internal health checks run through `kubectl exec deployment/hermes-agent -c
+hermes-agent` against the real Service URLs, with no new health Pod and no changes
+to deployments, policies, Services or Secrets. The operator needs existing read
+permissions plus `pods/exec` access; doctor does not grant RBAC permissions. Curl
+must be available in the Agent container. Checking from the existing application
+avoids the observed initial NetworkPolicy programming race of a new probe Pod;
+this is not a claim that every network implementation has that race.
+
+Agent and WebUI `/health` require HTTP 200. Dashboard `/` accepts HTTP 200 or the
+unauthenticated HTML login redirect (302) in both password and OIDC modes; API
+credential rejection (401) is not healthy root-page behavior. Requests do not
+follow redirects and use 5-second connect and 10-second total curl limits.
+Per-endpoint output distinguishes HTTP status, transport failure and missing
+results. An exec failure is reported separately even if all endpoint records
+look successful. Bodies, headers, raw stderr and unrecognized output are not
+printed. These checks do not replace authenticated browser acceptance testing.
+
 ## Restart
 
 ```bash

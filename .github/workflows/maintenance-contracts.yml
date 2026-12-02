@@ -34,5 +34,9 @@ jobs:
           python tests/velero-recovery.py
           python tests/maintenance-bootstrap.py
           python tests/maintenance-contract.py
-          bash -n install.sh configure.sh maintain.sh maintenance.sh provision-host.sh
+          python tests/doctor-native.py
+          python tests/doctor-internal-health.py
+          bash tests/auth-mode-doctor.sh
+          bash tests/release-final-state.sh
+          bash -n install.sh configure.sh maintain.sh maintenance.sh provision-host.sh doctor.sh
           git diff --check
