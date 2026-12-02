@@ -2,6 +2,19 @@
 
 This installer does not need a custom Agent image for a basic Ansible control setup. Use the persistent Python addon venv and the workspace bootstrap examples.
 
+New installations that enable Ansible default to **15.1.0**, with the unchanged
+Python **3.13** default. PyPI declares Python `>=3.13` and
+`ansible-core~=2.22.1` for this package. Explicit saved version pins remain
+unchanged. Updating the checkout or using the maintenance upgrade workflow does
+not upgrade an existing persistent addon environment; maintenance upgrades retain
+their existing prohibition on replacing addon packages.
+
+For an explicitly approved update of an existing addon venv, follow the
+[manual addon update with full-instance rollback](persistent-software.md#manual-addon-update-with-full-instance-rollback):
+first complete a native cold backup of both PVCs, then update the selected pin
+with consumers idle. Recovery intentionally restores the full instance, not only
+Ansible; no new package rollback mechanism is needed.
+
 ## Install Ansible into the persistent addon venv
 
 The wizard enables the Ansible package, workspace seed, SSH key setup, and `ANSIBLE_CONFIG` together and asks for the package version:
@@ -17,7 +30,7 @@ cat >> hermes.env <<'EOF'
 HERMES_ADDON_PYTHON_VERSION=3.13
 HERMES_BOOTSTRAP_PROFILE=personal-assistant
 HERMES_ANSIBLE_SETUP=true
-HERMES_ANSIBLE_VERSION=14.1.0
+HERMES_ANSIBLE_VERSION=15.1.0
 HERMES_SSH_SETUP=true
 HERMES_BOOTSTRAP_MODE=missing
 EOF

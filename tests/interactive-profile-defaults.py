@@ -263,7 +263,7 @@ def assert_outputs(
         )
     ansible_summary = "Ansible:     " + bool_text(expected["ansible"])
     if expected["ansible"]:
-        ansible_summary += " (14.1.0)"
+        ansible_summary += " (15.1.0)"
     assert ansible_summary in output, f"{profile.name}/{case}: Ansible summary mismatch"
     assert f"SSH keys:    {bool_text(expected['ssh'])}" in output, (
         f"{profile.name}/{case}: SSH summary mismatch"
@@ -601,7 +601,7 @@ def main() -> None:
                             for flag, (setting, _) in FLAGS.items()
                         },
                         "HERMES_ANSIBLE_VERSION": (
-                            "14.1.0" if replay_expected["ansible"] else ""
+                            "15.1.0" if replay_expected["ansible"] else ""
                         ),
                         "HERMES_ADDON_REQUIREMENTS": str(
                             work / f"deleted-generated-requirements-{profile.name}-{target}-{bool_text(value)}.txt"

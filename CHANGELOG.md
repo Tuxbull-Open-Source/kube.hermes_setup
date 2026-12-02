@@ -4,10 +4,54 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
-## [v2.9.1] - Unreleased
+## [v3.0.0] - 2026-12-02
 
-Patch release candidate following published v2.9.0. No tag, release publication,
-application image upgrade or workload rollout is included in this PR.
+Release preparation following v2.9.1. Removing a public CLI entrypoint is a
+breaking change even for this lab-only project. This PR prepares the source for
+review; publication requires a separate post-merge action. No host or workload
+is changed, and this version does not claim production readiness.
+
+### Documentation
+
+- Documented an operator-approved manual persistent-addon update workflow with
+  a completed, sealed, eligible native two-PVC cold backup and intentional
+  full-instance restore as rollback. Includes independent host recovery access,
+  consumer coordination, targeted version pins and explicit loss of later writes;
+  no automatic addon upgrade or new rollback framework is introduced.
+
+### Removed
+
+- Removed `maintain.sh`, without a compatibility wrapper or symlink. Existing
+  callers must replace `./maintain.sh` with `./maintenance.sh`.
+
+### Changed
+
+- Run independent addon setup from `/opt/data` rather than inheriting the Agent
+  source project's uv configuration through the image working directory. Preserve
+  explicit environment and user/system uv policy; leave Agent dependency policy
+  untouched. This fixes fresh addon resolution without disabling configuration
+  discovery or overriding release-age safeguards.
+- New installations with Ansible enabled default to `ansible==15.1.0` in the
+  installer, wizard and bundled profile requirements. Python remains `3.13`,
+  compatible with the package's declared `>=3.13` requirement and
+  `ansible-core~=2.22.1` dependency. Explicit saved pins remain authoritative;
+  this does not upgrade existing persistent addon environments or change the
+  maintenance upgrade prohibition on replacing addon packages.
+- `maintenance.sh` now contains the full existing implementation instead of
+  forwarding to another shell script. Commands, safety gates and credential
+  behavior are unchanged; the 2.9.1 doctor fixes remain intact.
+- Active command examples, installer hints, tests and CI use the canonical name.
+  Historical changelog references retain the names used by those releases.
+- `provision-host.sh` and the privileged Python helpers remain separate and
+  unchanged. As with other source updates, an administrator must review and stage
+  the new commit before explicit checkout reenrollment; pulling alone does not
+  refresh the protected source binding. No automatic enrollment is introduced.
+
+## [v2.9.1] - 2026-12-02
+
+Published as [v2.9.1](https://github.com/Tuxbull-Open-Source/kube.hermes_setup/releases/tag/v2.9.1).
+This patch follows v2.9.0; publication does not upgrade application images or
+roll out workloads.
 
 ### Fixed
 

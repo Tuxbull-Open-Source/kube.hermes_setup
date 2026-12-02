@@ -51,25 +51,25 @@ grep -qx 'HERMES_BOOTSTRAP_MODE=disabled' "$TMP_DIR/disabled-config/hermes.env"
 # wizard-generated current_config/hermes.env when no root file exists.
 fallback_root="$TMP_DIR/env-fallback"
 mkdir -p "$fallback_root/current_config"
-cp "$ROOT_DIR/install.sh" "$ROOT_DIR/maintain.sh" "$ROOT_DIR/doctor.sh" "$fallback_root/"
+cp "$ROOT_DIR/install.sh" "$ROOT_DIR/maintenance.sh" "$ROOT_DIR/doctor.sh" "$fallback_root/"
 printf '%s\n' 'DASHBOARD_AUTH_PASSWORD=' 'BROWSER_TOKEN=' > "$fallback_root/current_config/hermes.env"
 resolved_env="$(HERMES_INSTALL_LIB_ONLY=true bash -c 'source "$1/install.sh"; printf "%s" "$ENV_FILE"' _ "$fallback_root")"
 [[ "$resolved_env" == "$fallback_root/current_config/hermes.env" ]]
-maintain_env="$(SCRIPT_ROOT="$fallback_root" bash -c 'set -- help; source "$SCRIPT_ROOT/maintain.sh" >/dev/null; printf "%s" "$ENV_FILE"')"
+maintain_env="$(SCRIPT_ROOT="$fallback_root" bash -c 'set -- help; source "$SCRIPT_ROOT/maintenance.sh" >/dev/null; printf "%s" "$ENV_FILE"')"
 [[ "$maintain_env" == "$fallback_root/current_config/hermes.env" ]]
-rotation_inputs="$(DASHBOARD_AUTH_PASSWORD='process-password' BROWSER_TOKEN='process-token' SCRIPT_ROOT="$fallback_root" bash -c 'set -- help; source "$SCRIPT_ROOT/maintain.sh" >/dev/null; printf "%s,%s" "$(secret_from_env DASHBOARD_AUTH_PASSWORD)" "$(secret_from_env BROWSER_TOKEN)"')"
+rotation_inputs="$(DASHBOARD_AUTH_PASSWORD='process-password' BROWSER_TOKEN='process-token' SCRIPT_ROOT="$fallback_root" bash -c 'set -- help; source "$SCRIPT_ROOT/maintenance.sh" >/dev/null; printf "%s,%s" "$(secret_from_env DASHBOARD_AUTH_PASSWORD)" "$(secret_from_env BROWSER_TOKEN)"')"
 [[ "$rotation_inputs" == 'process-password,process-token' ]]
-for script in install.sh maintain.sh doctor.sh; do
+for script in install.sh maintenance.sh doctor.sh; do
   grep -Fq 'DEFAULT_ENV_FILE="$ROOT_DIR/current_config/hermes.env"' "$fallback_root/$script"
 done
-! grep -Fq 'chown -R 1000:1000' "$ROOT_DIR/maintain.sh"
-! grep -Fq -- '--from-literal' "$ROOT_DIR/maintain.sh"
-grep -Fq 'apply_browser_secret_file() {' "$ROOT_DIR/maintain.sh"
-grep -Fq -- '--from-file="$key=$source_file"' "$ROOT_DIR/maintain.sh"
-grep -Fq 'restore_browser_secret_pair() {' "$ROOT_DIR/maintain.sh"
-grep -Fq 'apply_browser_secret_pair() {' "$ROOT_DIR/maintain.sh"
-grep -Fq 'umask 077' "$ROOT_DIR/maintain.sh"
-grep -Fq 'trap '\''rm -rf -- "$tmpdir"'\'' ERR' "$ROOT_DIR/maintain.sh"
+! grep -Fq 'chown -R 1000:1000' "$ROOT_DIR/maintenance.sh"
+! grep -Fq -- '--from-literal' "$ROOT_DIR/maintenance.sh"
+grep -Fq 'apply_browser_secret_file() {' "$ROOT_DIR/maintenance.sh"
+grep -Fq -- '--from-file="$key=$source_file"' "$ROOT_DIR/maintenance.sh"
+grep -Fq 'restore_browser_secret_pair() {' "$ROOT_DIR/maintenance.sh"
+grep -Fq 'apply_browser_secret_pair() {' "$ROOT_DIR/maintenance.sh"
+grep -Fq 'umask 077' "$ROOT_DIR/maintenance.sh"
+grep -Fq 'trap '\''rm -rf -- "$tmpdir"'\'' ERR' "$ROOT_DIR/maintenance.sh"
 grep -Fq 'trap '\''rm -rf -- "$dash_tmpdir"'\'' ERR' "$ROOT_DIR/install.sh"
 grep -Fq 'trap '\''rm -rf -- "$secret_tmpdir"'\'' ERR' "$ROOT_DIR/install.sh"
 grep -Fq 'uv pip install --python "$HERMES_ADDON_VENV/bin/python" -r /tmp/hermes-bootstrap/addons/requirements.txt' "$ROOT_DIR/manifests/hermes.yaml.tpl"
@@ -120,27 +120,27 @@ if PATH="$TMP_DIR/uv-policy-bin:$PATH" UV_POLICY_CALLS="$TMP_DIR/uv-policy-failu
   exit 1
 fi
 grep -Fq 'pip uninstall --python' "$TMP_DIR/uv-policy-failure.calls"
-grep -Fq 'show-passwords) show_passwords' "$ROOT_DIR/maintain.sh"
+grep -Fq 'show-passwords) show_passwords' "$ROOT_DIR/maintenance.sh"
 ! grep -Fq 'get secret hermes-dashboard-auth -o jsonpath' "$ROOT_DIR/install.sh"
 ! grep -Fq 'get secret hermes-api-server -o jsonpath' "$ROOT_DIR/install.sh"
 ! grep -Fq 'get secret hermes-browser-token -o jsonpath' "$ROOT_DIR/install.sh"
-grep -Fq 'show_secret_value "Dashboard/WebUI password" hermes-dashboard-auth password' "$ROOT_DIR/maintain.sh"
-grep -Fq 'show_secret_value "API server key" hermes-api-server api-key' "$ROOT_DIR/maintain.sh"
-grep -Fq 'show_secret_value "Browserless token" hermes-browser-token token' "$ROOT_DIR/maintain.sh"
+grep -Fq 'show_secret_value "Dashboard/WebUI password" hermes-dashboard-auth password' "$ROOT_DIR/maintenance.sh"
+grep -Fq 'show_secret_value "API server key" hermes-api-server api-key' "$ROOT_DIR/maintenance.sh"
+grep -Fq 'show_secret_value "Browserless token" hermes-browser-token token' "$ROOT_DIR/maintenance.sh"
 grep -Fq 'generate_password() { openssl rand -base64' "$ROOT_DIR/install.sh"
-grep -Fq 'generate_password() { openssl rand -base64' "$ROOT_DIR/maintain.sh"
-for credential_script in "$ROOT_DIR/install.sh" "$ROOT_DIR/maintain.sh"; do
+grep -Fq 'generate_password() { openssl rand -base64' "$ROOT_DIR/maintenance.sh"
+for credential_script in "$ROOT_DIR/install.sh" "$ROOT_DIR/maintenance.sh"; do
   ! grep -E -n 'md5sum|md5\(' "$credential_script" >/dev/null
 done
 password_test="$(HERMES_INSTALL_LIB_ONLY=true bash -c 'source "$1/install.sh"; generate_password 36' _ "$ROOT_DIR")"
 [[ "${#password_test}" -eq 48 ]]
 [[ "$password_test" =~ ^[A-Za-z0-9+/=]+$ ]]
-grep -Fq 'parse_env_file' "$ROOT_DIR/maintain.sh"
+grep -Fq 'parse_env_file' "$ROOT_DIR/maintenance.sh"
 grep -Fq 'parse_env_file' "$ROOT_DIR/doctor.sh"
 grep -Fq 'reject_control_chars' "$ROOT_DIR/scripts/render_template.py"
 grep -Fq 'require_pattern' "$ROOT_DIR/scripts/render_template.py"
 ! grep -Fq 'source "$ENV_FILE"' "$ROOT_DIR/install.sh"
-! grep -Fq 'source "$ENV_FILE"' "$ROOT_DIR/maintain.sh"
+! grep -Fq 'source "$ENV_FILE"' "$ROOT_DIR/maintenance.sh"
 ! grep -Fq 'source "$ENV_FILE"' "$ROOT_DIR/doctor.sh"
 
 touch "$fallback_root/hermes.env"

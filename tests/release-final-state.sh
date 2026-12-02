@@ -1,13 +1,19 @@
 #!/usr/bin/env bash
-# Enforce the supported v2.9.1 candidate shape and reject experimental PoC artifacts.
+# Enforce the supported v3.0.0 release-preparation shape and reject experimental PoC artifacts.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
-[[ "$(<VERSION)" == 2.9.1 ]]
-grep -Fq '## [v2.9.1] - Unreleased' CHANGELOG.md
-grep -Fq '**Installer candidate: 2.9.1**' README.md
+[[ "$(<VERSION)" == 3.0.0 ]]
+grep -Fq '## [v3.0.0] - 2026-12-02' CHANGELOG.md
+grep -Fq 'CHANGELOG.md#v300---2026-12-02' README.md
+grep -Fq '**Installer version: 3.0.0**' README.md
+grep -Fq '## [v2.9.1] - 2026-12-02' CHANGELOG.md
+[[ -x maintenance.sh && ! -L maintenance.sh ]]
+[[ ! -e maintain.sh && ! -L maintain.sh ]]
+grep -Fq 'usage() {' maintenance.sh
+! grep -Fq 'maintain.sh' maintenance.sh
 grep -Fq '## [v2.9.0] - 2026-11-23' CHANGELOG.md
 grep -Fq 'docs/operations.md#doctor-diagnostics' README.md
 [[ -f tests/doctor-native.py && -f tests/doctor-internal-health.py ]]
@@ -73,4 +79,4 @@ grep -Fq 'Dashboard ID-token lifetime is provider-controlled' docs/sso-integrati
 grep -Fq 'provider currently exposes no ID-token' docs/sso-integration.md
 ! grep -Fq 'WebUI and Dashboard application sessions expire after 12 hours' docs/sso-integration.md
 
-printf 'v2.9.1 candidate final-state contract passed\n'
+printf 'v3.0.0 release-preparation final-state contract passed\n'

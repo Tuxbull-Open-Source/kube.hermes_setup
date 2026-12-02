@@ -1,7 +1,10 @@
 # Repository-owned host maintenance and recovery
 
-The 2.9.0 candidate keeps **all project-specific execution code in this repository**.
-`maintain.sh` is canonical; `maintenance.sh` is its compatibility launcher.
+The installer keeps **all project-specific execution code in this repository**.
+In the unreleased 3.0.0 candidate, `maintenance.sh` is the single maintenance script
+with the full implementation. The former `maintain.sh` entrypoint is removed,
+without a wrapper or symlink; update callers to `maintenance.sh`.
+`provision-host.sh` remains the distinct enrollment entrypoint.
 There is no configurable external Python recovery backend. Root-protected installed
 copies are built from an explicitly reviewed commit, not maintained separately.
 
@@ -193,6 +196,12 @@ and eligibility for this repository's recovery protocol. Cluster-wide/scheduled
 backups may select the namespace without being eligible. Unsealed, incomplete,
 expired, foreign-instance or incompatible legacy backups are never silently
 adopted. Listings do not claim application-level restore testing.
+
+For a manual persistent-package change after backup/resume, use the
+[addon update runbook](persistent-software.md#manual-addon-update-with-full-instance-rollback).
+It separates the independent host recovery terminal from the runtime package shell
+and explicitly accepts full-instance restore as rollback. Native image upgrades
+still do not update addon packages.
 
 ### Restore and recovery limits
 

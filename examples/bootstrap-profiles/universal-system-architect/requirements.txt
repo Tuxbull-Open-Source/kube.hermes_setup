@@ -13,7 +13,7 @@ pypdf
 pyvim
 
 # ansible env
-ansible==14.1.0
+ansible==15.1.0
 requests
 urllib3
 certifi

@@ -6,7 +6,7 @@ This repository deploys a multi-container application. Static shell, Python, and
 
 ## Mandatory test policy
 
-For any change affecting `configure.sh`, `install.sh`, `maintain.sh`, `doctor.sh`, `manifests/`, bootstrap profiles, Secrets, PVCs, optional components, ingress, authentication, Browserless, WebUI, Ansible, or SSH:
+For any change affecting `configure.sh`, `install.sh`, `maintenance.sh`, `doctor.sh`, `manifests/`, bootstrap profiles, Secrets, PVCs, optional components, ingress, authentication, Browserless, WebUI, Ansible, or SSH:
 
 - run the repository-local tests;
 - run a real deployment on a fresh disposable Linux/K3s VM or an explicitly named real test VM;

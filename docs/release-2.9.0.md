@@ -35,10 +35,10 @@ After that bootstrap, from each approved instance's own checkout:
 
 ```bash
 ./provision-host.sh --revision FULL_REVIEWED_COMMIT
-./maintain.sh status
-./maintain.sh plan --latest-stable
-./maintain.sh upgrade EXACT_PREPARED_PLAN
-./maintain.sh logs EXACT_OPERATION
+./maintenance.sh status
+./maintenance.sh plan --latest-stable
+./maintenance.sh upgrade EXACT_PREPARED_PLAN
+./maintenance.sh logs EXACT_OPERATION
 ```
 
 Only switch to `v2.9.0` after that tag actually exists. Until publication, use the

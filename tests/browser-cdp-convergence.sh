@@ -128,7 +128,7 @@ run_reconcile() {
   HERMES_DASHBOARD_ENABLED=true \
   HERMES_WEBUI_ENABLED=true \
   HERMES_BROWSER_ENABLED=true \
-  "$@" "$ROOT_DIR/maintain.sh" reconcile-browser-token --source secret
+  "$@" "$ROOT_DIR/maintenance.sh" reconcile-browser-token --source secret
 }
 
 : > "$TMP_DIR/kubectl.calls"
@@ -260,7 +260,7 @@ BROWSER_TOKEN=rotation-test-token bash -c '
   }
   reconcile_browser_token() { printf "%s\n" "$*" > "$probe"; }
   rotate_browser_token >/dev/null
-' _ "$ROOT_DIR/maintain.sh" "$rotation_probe"
+' _ "$ROOT_DIR/maintenance.sh" "$rotation_probe"
 grep -qx -- '--source secret' "$rotation_probe"
 grep -qx 'fresh-generated-browser-token' "$rotation_probe.token"
 ! grep -Fq 'rotation-test-token' "$rotation_probe.token"
@@ -296,7 +296,7 @@ for fail_secret in hermes-browser-token hermes-browser-cdp; do
     }
     reconcile_browser_token() { printf called > "$probe/reconcile-called"; }
     rotate_browser_token --from-env
-  ' _ "$ROOT_DIR/maintain.sh" "$rollback_probe" > "$rollback_probe/$fail_secret.out" 2>&1; then
+  ' _ "$ROOT_DIR/maintenance.sh" "$rollback_probe" > "$rollback_probe/$fail_secret.out" 2>&1; then
     printf 'partial Secret update unexpectedly succeeded for %s\n' "$fail_secret" >&2
     exit 1
   fi

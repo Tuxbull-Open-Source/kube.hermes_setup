@@ -13,11 +13,19 @@ Lab-oriented Kubernetes/K3s installer for a [Hermes Agent](https://github.com/no
 
 The repository is template-driven. Deployment-specific configuration, credentials, OAuth state, kubeconfigs, rendered artifacts, and backups must remain outside Git.
 
-**Installer candidate: 2.9.1** (see [`VERSION`](VERSION) and the
-[release notes](CHANGELOG.md#v291---unreleased)). This patch candidate follows the
-published 2.9.0 release; 2.9.1 is not yet a published release. Installer versions
+**Installer version: 3.0.0** (see [`VERSION`](VERSION) and the
+[release notes](CHANGELOG.md#v300---2026-12-02)). The major version marks removal
+of a public CLI entrypoint: `maintain.sh` is removed; use `maintenance.sh` instead.
+There is no compatibility wrapper or symlink. Update scripts and automation that
+invoke the removed name. Installer versions
 are separate from application image versions, and updating this checkout does not
-upgrade a running instance. No tag is created by opening this PR.
+upgrade a running instance. This release-preparation PR does not create a tag or
+publish a release; those actions require review and merge first.
+
+New installations with Ansible enabled default to **15.1.0**, with Python **3.13**
+unchanged. Explicit saved pins and existing persistent addon environments are
+not upgraded by this change or by the maintenance upgrade workflow. See
+[Ansible setup](docs/ansible.md).
 
 The doctor now preserves the caller's native `KUBECONFIG`/`HOME` selection, stops
 before dependent checks if cluster access fails, and checks internal Service URLs
@@ -61,15 +69,16 @@ Before testing this lab setup, read the security, operations, and QA guides:
 For an existing 2.7.x or 2.8.0-candidate installation, **do not rerun the wizard**
 to adopt this feature. Retain private configuration and legacy recovery evidence.
 All new project recovery code now comes from this repository; external backend
-bindings must be reenrolled. The canonical
-implementation is `maintain.sh`; the literal `maintenance.sh` is its compatibility
-launcher. Bare `upgrade` now refuses to act instead of merely restarting images.
+bindings must be reenrolled. `maintenance.sh` is the single maintenance script
+and contains the full implementation. Bare `upgrade` refuses to act instead of
+merely restarting images. `provision-host.sh` remains a separate enrollment
+entrypoint; the privileged helper boundary is unchanged.
 
-To review the **not yet released 2.9.0 candidate**, use a separate checkout
-(choose an unused directory; after merge use the approved main commit):
+To review the **3.0.0 release preparation**, use a separate checkout
+(choose an unused directory; after merge use the approved merge commit):
 
 ```bash
-git clone --branch feat/repository-owned-velero-maintenance --single-branch \
+git clone --branch refactor/single-maintenance-entrypoint --single-branch \
   https://github.com/Tuxbull-Open-Source/kube.hermes_setup.git kube.hermes_setup-review
 cd kube.hermes_setup-review
 git log -1 --oneline
@@ -184,6 +193,11 @@ Installing software does not automatically make it an Agent capability. Reusable
 
 Persistence does not mean every path is immutable: installer-managed runtimes are validated, repaired, updated, or rebuilt from declarative inputs and trusted images. See [Persistent software and addon architecture](docs/persistent-software.md) for ownership, paths, consumers, skill/tool integration, upgrade behavior, backup boundaries, and supported installation methods.
 
+For an existing addon environment, see the operator-approved
+[manual addon update with full-instance rollback](docs/persistent-software.md#manual-addon-update-with-full-instance-rollback):
+a completed native two-PVC cold backup precedes the targeted package update;
+intentional recovery restores the whole instance and discards subsequent writes.
+
 ## Documentation
 
 | Guide | Purpose |
@@ -211,8 +225,7 @@ Additional references:
 |---|---|
 | `./configure.sh` | Create or intentionally regenerate local configuration |
 | `./install.sh` | Validate, render, apply, and verify the stack |
-| `./maintain.sh` | Canonical maintenance implementation; checkout-bound upgrades or legacy ENV_FILE operations |
-| `./maintenance.sh --help` | Compatibility launcher: host status, plan/render, upgrade PLAN, logs PLAN |
+| `./maintenance.sh --help` | Single maintenance entrypoint: status, plan/render, upgrade, backup/restore and credential operations |
 | `./doctor.sh` | Run deployment diagnostics |
 
 ## Acknowledgements

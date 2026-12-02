@@ -24,11 +24,20 @@ isolated = load('isolated_manifest')
 
 
 class Contract(unittest.TestCase):
-    def test_alias(self):
-        a = subprocess.run([str(ROOT / 'maintenance.sh'), '--help'], capture_output=True)
-        b = subprocess.run([str(ROOT / 'maintain.sh'), '--help'], capture_output=True)
-        self.assertEqual(a.returncode, 0)
-        self.assertEqual(a.stdout, b.stdout)
+    def test_single_canonical_entrypoint(self):
+        canonical = ROOT / 'maintenance.sh'
+        self.assertFalse(canonical.is_symlink())
+        self.assertEqual(canonical.stat().st_mode & 0o777, 0o755)
+        self.assertIn('usage() {', canonical.read_text())
+        self.assertNotIn('maintain.sh', canonical.read_text())
+        retired = ROOT / 'maintain.sh'
+        self.assertFalse(retired.exists())
+        self.assertFalse(retired.is_symlink())
+        with self.assertRaises(FileNotFoundError):
+            subprocess.run([str(retired), '--help'], check=True)
+        result = subprocess.run([str(canonical), '--help'], capture_output=True)
+        self.assertEqual(result.returncode, 0)
+        self.assertIn(b'./maintenance.sh status', result.stdout)
 
     def test_upgrade_never_restarts_by_default(self):
         p = subprocess.run([str(ROOT / 'maintenance.sh'), 'upgrade'], capture_output=True)

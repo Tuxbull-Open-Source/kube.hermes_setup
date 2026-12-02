@@ -165,7 +165,7 @@ put_secret hermes-api-server api-key api-secret
 put_secret hermes-browser-token token browser-secret
 show_output="$TMP_DIR/show-passwords.stdout"
 PATH="$TMP_DIR/bin:$PATH" FAKE_KUBECTL_STATE="$TMP_DIR/state" ENV_FILE="$TMP_DIR/blank.env" HERMES_NAMESPACE=hermes \
-  bash "$ROOT_DIR/maintain.sh" show-passwords >"$show_output"
+  bash "$ROOT_DIR/maintenance.sh" show-passwords >"$show_output"
 grep -Fq 'Dashboard/WebUI password: dashboard-secret' "$show_output"
 grep -Fq 'API server key: api-secret' "$show_output"
 grep -Fq 'Browserless token: browser-secret' "$show_output"
@@ -178,11 +178,11 @@ grep -Fq 'get secret hermes-browser-token' "$TMP_DIR/state/calls"
 printf '%s\n' 'HERMES_AUTH_MODE=external-oidc' > "$TMP_DIR/external-oidc.env"
 : > "$TMP_DIR/state/calls"
 PATH="$TMP_DIR/bin:$PATH" FAKE_KUBECTL_STATE="$TMP_DIR/state" ENV_FILE="$TMP_DIR/external-oidc.env" HERMES_NAMESPACE=hermes \
-  bash "$ROOT_DIR/maintain.sh" show-passwords >"$TMP_DIR/show-oidc.stdout"
+  bash "$ROOT_DIR/maintenance.sh" show-passwords >"$TMP_DIR/show-oidc.stdout"
 grep -Fq 'Dashboard/WebUI password: not configured (auth mode external-oidc)' "$TMP_DIR/show-oidc.stdout"
 ! grep -Fq 'get secret hermes-dashboard-auth' "$TMP_DIR/state/calls"
 if PATH="$TMP_DIR/bin:$PATH" FAKE_KUBECTL_STATE="$TMP_DIR/state" ENV_FILE="$TMP_DIR/external-oidc.env" HERMES_NAMESPACE=hermes \
-  bash "$ROOT_DIR/maintain.sh" rotate-passwords --generate >"$TMP_DIR/rotate-oidc.stdout" 2>"$TMP_DIR/rotate-oidc.stderr"; then
+  bash "$ROOT_DIR/maintenance.sh" rotate-passwords --generate >"$TMP_DIR/rotate-oidc.stdout" 2>"$TMP_DIR/rotate-oidc.stderr"; then
   printf 'rotate-passwords unexpectedly succeeded in external-oidc mode\n' >&2
   exit 1
 fi

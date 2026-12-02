@@ -5,14 +5,14 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP_DIR="$(mktemp -d -t hermes-api-key-sync.XXXXXX)"
 trap 'rm -rf -- "$TMP_DIR"' EXIT
 export ENV_FILE=/dev/null
-sync_script="$(HERMES_MAINTAIN_LIB_ONLY=true bash -c 'source "$1"; restored_api_key_sync_script' _ "$ROOT_DIR/maintain.sh")"
+sync_script="$(HERMES_MAINTAIN_LIB_ONLY=true bash -c 'source "$1"; restored_api_key_sync_script' _ "$ROOT_DIR/maintenance.sh")"
 grep -Fq 'mktemp "${env_file}.XXXXXX"' <<<"$sync_script"
 grep -Fq 'ln "$env_file" "$source_env"' <<<"$sync_script"
 grep -Fq 'done < "$source_env" > "$tmp_env"' <<<"$sync_script"
 valid_encoded="$(printf '%s' 'restored-api-key-long-enough' | base64 -w0)"
-HERMES_MAINTAIN_LIB_ONLY=true bash -c 'source "$1"; validate_encoded_api_key "$2"' _ "$ROOT_DIR/maintain.sh" "$valid_encoded"
+HERMES_MAINTAIN_LIB_ONLY=true bash -c 'source "$1"; validate_encoded_api_key "$2"' _ "$ROOT_DIR/maintenance.sh" "$valid_encoded"
 punctuation_encoded="$(printf '%s' '1234567890123456._:/+=@%-' | base64 -w0)"
-HERMES_MAINTAIN_LIB_ONLY=true bash -c 'source "$1"; validate_encoded_api_key "$2"' _ "$ROOT_DIR/maintain.sh" "$punctuation_encoded"
+HERMES_MAINTAIN_LIB_ONLY=true bash -c 'source "$1"; validate_encoded_api_key "$2"' _ "$ROOT_DIR/maintenance.sh" "$punctuation_encoded"
 python3 - "$TMP_DIR" <<'PY'
 import base64, pathlib, sys
 root=pathlib.Path(sys.argv[1])
@@ -28,7 +28,7 @@ for name,value in cases.items():
 PY
 for invalid_case in nul short non-ascii unsafe-ascii malformed; do
   if HERMES_MAINTAIN_LIB_ONLY=true bash -c 'source "$1"; validate_encoded_api_key "$2"' _ \
-    "$ROOT_DIR/maintain.sh" "$(<"$TMP_DIR/encoded-invalid-$invalid_case")"; then
+    "$ROOT_DIR/maintenance.sh" "$(<"$TMP_DIR/encoded-invalid-$invalid_case")"; then
     printf 'encoded-key validator unexpectedly accepted %s case\n' "$invalid_case" >&2
     exit 1
   fi

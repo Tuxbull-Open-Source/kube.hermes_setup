@@ -5,10 +5,10 @@
 The installer applies credentials directly to Kubernetes Secrets and does not store them locally. An authorized operator can retrieve the current values from a trusted terminal with:
 
 ```bash
-./maintain.sh show-passwords
+./maintenance.sh show-passwords
 ```
 
-If both Dashboard and WebUI are disabled, no application password is generated. Use `./maintain.sh rotate-passwords` for deliberate password changes.
+If both Dashboard and WebUI are disabled, no application password is generated. Use `./maintenance.sh rotate-passwords` for deliberate password changes.
 
 ## WebUI loads but chat fails with `AIAgent not available`
 
@@ -145,7 +145,7 @@ Cause: Kubernetes can inject the current `hermes-browser-cdp` Secret into the Po
 Create the normal protected backup required by your production change procedure, then reconcile from the existing destination Secrets:
 
 ```bash
-./maintain.sh reconcile-browser-token --source secret
+./maintenance.sh reconcile-browser-token --source secret
 ./doctor.sh
 ```
 
@@ -191,7 +191,7 @@ HERMES_WEBUI_PASSWORD:
       key: password
 ```
 
-That means the WebUI password is the same as `DASHBOARD_AUTH_PASSWORD`. If the value is rotated, rerun `./maintain.sh rotate-passwords` or restart `deploy/hermes-webui` after updating the Secret so the env value is reloaded.
+That means the WebUI password is the same as `DASHBOARD_AUTH_PASSWORD`. If the value is rotated, rerun `./maintenance.sh rotate-passwords` or restart `deploy/hermes-webui` after updating the Secret so the env value is reloaded.
 
 
 ## `rotate-passwords` did not ask for a password
@@ -199,22 +199,22 @@ That means the WebUI password is the same as `DASHBOARD_AUTH_PASSWORD`. If the v
 Current behavior: interactive runs should prompt by default. To be explicit, use:
 
 ```bash
-./maintain.sh rotate-passwords --lab --prompt
+./maintenance.sh rotate-passwords --lab --prompt
 ```
 
 If you want to apply values from environment variables or `hermes.env`, use:
 
 ```bash
-./maintain.sh rotate-passwords --from-env
+./maintenance.sh rotate-passwords --from-env
 ```
 
 If you want new random values, use:
 
 ```bash
-./maintain.sh rotate-passwords --generate
+./maintenance.sh rotate-passwords --generate
 ```
 
-This separation prevents a fake rotation where `maintain.sh` silently reapplies the old password from `hermes.env`.
+This separation prevents a fake rotation where `maintenance.sh` silently reapplies the old password from `hermes.env`.
 
 
 ## WebUI upload fails around 20MB
