@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
-# Enforce the supported v2.9.0 candidate shape and reject experimental PoC artifacts.
+# Enforce the supported v2.9.1 candidate shape and reject experimental PoC artifacts.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
-[[ "$(<VERSION)" == 2.9.0 ]]
-grep -Fq '## [v2.9.0] - Unreleased' CHANGELOG.md
-grep -Fq '**Installer candidate: 2.9.0**' README.md
+[[ "$(<VERSION)" == 2.9.1 ]]
+grep -Fq '## [v2.9.1] - Unreleased' CHANGELOG.md
+grep -Fq '**Installer candidate: 2.9.1**' README.md
+grep -Fq '## [v2.9.0] - 2026-11-23' CHANGELOG.md
+grep -Fq 'docs/operations.md#doctor-diagnostics' README.md
+[[ -f tests/doctor-native.py && -f tests/doctor-internal-health.py ]]
 grep -Fq 'docs/host-maintenance.md' README.md
 grep -Fq '## [v2.7.9] - 2026-10-31' CHANGELOG.md
 grep -Fq '## [v2.7.8] - 2026-10-31' CHANGELOG.md
@@ -70,4 +73,4 @@ grep -Fq 'Dashboard ID-token lifetime is provider-controlled' docs/sso-integrati
 grep -Fq 'provider currently exposes no ID-token' docs/sso-integration.md
 ! grep -Fq 'WebUI and Dashboard application sessions expire after 12 hours' docs/sso-integration.md
 
-printf 'v2.9.0 candidate final-state contract passed\n'
+printf 'v2.9.1 candidate final-state contract passed\n'

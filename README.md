@@ -13,13 +13,18 @@ Lab-oriented Kubernetes/K3s installer for a [Hermes Agent](https://github.com/no
 
 The repository is template-driven. Deployment-specific configuration, credentials, OAuth state, kubeconfigs, rendered artifacts, and backups must remain outside Git.
 
-**Installer candidate: 2.9.0** (see [`VERSION`](VERSION) and the
-[release notes](CHANGELOG.md#v290---unreleased)). This candidate is not a published
-release. Installer versions are separate from application
-image versions, and updating this checkout does not upgrade a running instance.
-The [2.9.0 release handoff](docs/release-2.9.0.md) consolidates the previously
-unpublished maintenance work and its operator/publication gates; no tag is created
-by opening or merging a release-preparation PR.
+**Installer candidate: 2.9.1** (see [`VERSION`](VERSION) and the
+[release notes](CHANGELOG.md#v291---unreleased)). This patch candidate follows the
+published 2.9.0 release; 2.9.1 is not yet a published release. Installer versions
+are separate from application image versions, and updating this checkout does not
+upgrade a running instance. No tag is created by opening this PR.
+
+The doctor now preserves the caller's native `KUBECONFIG`/`HOME` selection, stops
+before dependent checks if cluster access fails, and checks internal Service URLs
+from the existing Agent container with `kubectl exec`—no temporary health Pod.
+See [doctor diagnostics](docs/operations.md#doctor-diagnostics) for permissions,
+expected HTTP statuses and sanitized failure reporting. Application image defaults
+and the privileged maintenance worker's kubeconfig are unchanged.
 
 ## Requirements
 

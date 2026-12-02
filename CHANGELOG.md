@@ -4,12 +4,40 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
-## [v2.9.0] - Unreleased
+## [v2.9.1] - Unreleased
 
-Release preparation consolidates the unpublished 2.8.0 candidate and the following
-repository-owned recovery changes. See [the release handoff](docs/release-2.9.0.md)
-for compatibility, qualification and publication gates. `VERSION` is already 2.9.0;
-opening a release PR neither publishes a tag nor updates deployed workloads.
+Patch release candidate following published v2.9.0. No tag, release publication,
+application image upgrade or workload rollout is included in this PR.
+
+### Fixed
+
+- Doctor ignores installer-file `HOME` and `KUBECONFIG`, retaining the caller's
+  native kubectl selection, including unset/empty defaults and merged path lists.
+  Bounded preflight distinguishes missing namespaces from access/configuration
+  failures and stops dependent checks without misleading cascades or raw stderr.
+  Privileged maintenance worker configuration is unchanged.
+- Internal Service health checks use `kubectl exec` in the existing Agent container
+  instead of creating a curl Pod. This avoids the observed initial NetworkPolicy
+  programming race for a newly created probe Pod and checks the application flow.
+  No NetworkPolicy changes or retry layer are needed.
+- Each enabled endpoint reports a sanitized HTTP or transport result with curl
+  connect/total limits of 5/10 seconds. Agent/WebUI `/health` require HTTP 200;
+  Dashboard `/` permits 200/302 in both auth modes, not 401. Exec failure remains
+  a failure even after successful endpoint records; raw responses are not printed.
+
+### Tests and operations
+
+- Tracked native-kubeconfig and internal-health regressions cover fail-fast errors,
+  both auth modes, malformed output, transport/exec failures and no Pod creation.
+- Documented existing operator `pods/exec` permission and the diagnostic boundary;
+  this does not add a cluster-identity guard or change RBAC.
+
+## [v2.9.0] - 2026-11-23
+
+Published as [v2.9.0](https://github.com/Tuxbull-Open-Source/kube.hermes_setup/releases/tag/v2.9.0).
+This release consolidated the unpublished 2.8.0 candidate and the following
+repository-owned recovery changes. See [the historical release handoff](docs/release-2.9.0.md)
+for compatibility and qualification. Publication does not update deployed workloads.
 
 ### Added
 

@@ -18,6 +18,9 @@ parse_env_file() {
   local key encoded value
   while IFS=$'\t' read -r key encoded; do
     [[ -n "$key" ]] || continue
+    # Diagnostic kubectl must keep the caller's native config selection.
+    # HOME also determines kubectl's default when KUBECONFIG is unset/empty.
+    [[ "$key" == KUBECONFIG || "$key" == HOME ]] && continue
     value="$(printf '%s' "$encoded" | base64 -d)" || { printf 'ERROR: unable to decode environment setting %s\n' "$key" >&2; exit 1; }
     printf -v "$key" '%s' "$value"
     export "$key"
@@ -110,9 +113,41 @@ enabled_deployments() {
   is_truthy "$HERMES_BROWSER_ENABLED" && printf '%s\n' hermes-browser
 }
 
+k8s_preflight_error() {
+  # Classify a bounded excerpt; never echo kubectl/credential-plugin stderr.
+  local detail="${1:0:8192}" reason source
+  case "${detail,,}" in
+    *'permission denied'*) reason='kubeconfig or referenced credential file is unreadable (permission denied)' ;;
+    *forbidden*) reason='Kubernetes access forbidden (insufficient permissions)' ;;
+    *unauthorized*|*'provide credentials'*|*'must be logged in'*|*'exec:'*) reason='Kubernetes credentials missing, rejected, or unavailable' ;;
+    *'no such file'*|*'current-context'*|*'context was not found'*) reason='kubeconfig missing or current context invalid' ;;
+    *) reason='Kubernetes preflight failed (unreachable API, invalid configuration, TLS, or credentials)' ;;
+  esac
+  if [[ -n "${KUBECONFIG:-}" ]]; then
+    printf -v source 'caller KUBECONFIG=%q' "$KUBECONFIG"
+  else
+    printf -v source 'kubectl default=%q' "$HOME/.kube/config"
+  fi
+  fail "$reason; $source; stopping before dependent checks"
+}
+
 check_k8s() {
-  kubectl cluster-info >/dev/null 2>&1 && ok "kubectl can reach cluster" || fail "kubectl cannot reach cluster"
-  kubectl get ns "$HERMES_NAMESPACE" >/dev/null 2>&1 && ok "namespace $HERMES_NAMESPACE exists" || fail "namespace $HERMES_NAMESPACE missing"
+  local result
+  if ! result="$(timeout 20s kubectl config current-context 2>&1)"; then
+    k8s_preflight_error "$result"
+    return 1
+  fi
+  # Let kubectl resolve and merge configs. Missing list entries are valid native
+  # semantics, so do not impose single-file existence/readability checks here.
+  if ! result="$(timeout 20s kubectl --request-timeout=10s get ns "$HERMES_NAMESPACE" --ignore-not-found -o name 2>&1)"; then
+    k8s_preflight_error "$result"
+    return 1
+  fi
+  if [[ ! $'\n'"$result"$'\n' == *$'\n'"namespace/$HERMES_NAMESPACE"$'\n'* ]]; then
+    fail "namespace $HERMES_NAMESPACE missing in the selected cluster; stopping before dependent checks"
+    return 1
+  fi
+  ok "kubectl can reach cluster; namespace $HERMES_NAMESPACE exists"
 }
 
 check_rollouts() {
@@ -281,14 +316,39 @@ print("ok")
 }
 
 check_internal_health() {
-  local image="curlimages/curl:8.11.1" commands
-  commands='set -e; curl -fsS http://hermes-agent:8642/health >/dev/null'
-  is_truthy "$HERMES_WEBUI_ENABLED" && commands+='; curl -fsS http://hermes-webui:8787/health >/dev/null'
-  is_truthy "$HERMES_DASHBOARD_ENABLED" && commands+='; curl -fsS -o /dev/null -w "%{http_code}" http://hermes-dashboard:9119/ | grep -Eq "^(200|302)$"'
-  if kubectl -n "$HERMES_NAMESPACE" run hermes-doctor-curl --rm -i --restart=Never --image="$image" -- sh -lc "$commands" >/dev/null 2>&1; then
-    ok "internal service health"
-  else
-    fail "internal service health failed"
+  local commands result probe_rc=0 endpoint code curl_rc
+  local endpoints='hermes-agent:8642/health'
+  is_truthy "$HERMES_WEBUI_ENABLED" && endpoints+=' hermes-webui:8787/health'
+  is_truthy "$HERMES_DASHBOARD_ENABLED" && endpoints+=' hermes-dashboard:9119/'
+  # Check Service URLs from the existing Agent; no temporary Pod startup races.
+  printf "%s\n" "INFO internal service checks from hermes-agent"
+  commands='for endpoint in '"$endpoints"'; do
+    rc=0
+    code=$(curl -s --connect-timeout 5 --max-time 10 -o /dev/null -w "%{http_code}" "http://$endpoint" 2>/dev/null) || rc=$?
+    printf "HEALTH %s %s %s\n" "$endpoint" "$code" "$rc"
+  done'
+  result="$(kubectl -n "$HERMES_NAMESPACE" exec deployment/hermes-agent -c hermes-agent -- sh -lc "$commands" 2>/dev/null)" || probe_rc=$?
+  for endpoint in $endpoints; do
+    # Accept only our fixed endpoint and numeric status/rc, never raw kubectl output.
+    if [[ $'\n'"$result"$'\n' =~ $'\n'HEALTH\ "$endpoint"\ ([0-9]{3})\ ([0-9]{1,3})$'\n' ]]; then
+      code="${BASH_REMATCH[1]}"; curl_rc="${BASH_REMATCH[2]}"
+      if [[ "$curl_rc" != 0 ]]; then
+        fail "${endpoint%%:*} /${endpoint#*/} transport failed (curl rc=$curl_rc)"
+      else
+        case "$endpoint:$HERMES_AUTH_MODE:$code" in
+          hermes-agent:8642/health:*:200|hermes-webui:8787/health:*:200|hermes-dashboard:9119/:external-oidc:200|hermes-dashboard:9119/:external-oidc:302|hermes-dashboard:9119/:local-password:200|hermes-dashboard:9119/:local-password:302)
+            # Both current Dashboard providers redirect unauthenticated HTML to login.
+            # 401 is an API/credential rejection, not a healthy root-page response.
+            ok "${endpoint%%:*} /${endpoint#*/} HTTP $code" ;;
+          *) fail "${endpoint%%:*} /${endpoint#*/} unexpected HTTP $code" ;;
+        esac
+      fi
+    else
+      fail "${endpoint%%:*} /${endpoint#*/} probe result unavailable (execution failure)"
+    fi
+  done
+  if [[ "$probe_rc" != 0 ]]; then
+    fail "internal health probe execution failed (kubectl rc=$probe_rc); endpoint results may be incomplete"
   fi
 }
 
@@ -698,7 +758,8 @@ main() {
   check_cmd curl
   check_cmd timeout
   check_cmd python3
-  check_k8s
+  [[ "$fail_count" -eq 0 ]] || return 1
+  check_k8s || return 1
   check_rollouts
   check_auth_mode
   check_api_key_convergence
