@@ -176,21 +176,32 @@ Usage:
   ./maintenance.sh restore BACKUP --accept-data-loss
 
 Host maintenance/recovery:
-  check-release: compare this checkout with the latest published GitHub release;
-  print safe update instructions without fetching or updating the checkout.
-  First-time setup: see README.md#setting-up-backup-and-restore.
-  PROTECTED_PATH is an existing absolute, root-owned, root-readable kubeconfig
-  for the host worker. On a K3s lab, an administrator can explicitly approve
-  /etc/rancher/k3s/k3s.yaml (cluster-admin). Omit --kubeconfig only if KUBECONFIG
-  is already set in the checkout configuration, not just in your shell.
-  If administrator preparation is required, setup prints the command. Rerun
-  the same setup command afterward to enroll and verify.
-  Requires existing Kubernetes/Velero, Python with PyYAML, and systemd/sudo.
-  backup: cold PVC backup with temporary application downtime; restores replicas.
-  restore: safety backup, then destructive replacement of this instance's data.
-  list-backups/status: read-only; output never displays credential values.
-  Recovery and upgrades run independently under systemd. Inspect logs OPERATION.
-  No namespace selector or ENV_FILE override; one checkout owns one instance.
+
+  Set up
+    ./maintenance.sh setup --kubeconfig PROTECTED_PATH
+
+    Use an existing root-owned, root-readable kubeconfig (absolute path).
+    K3s lab example: /etc/rancher/k3s/k3s.yaml (cluster-admin; ask your admin).
+    Omit --kubeconfig only if KUBECONFIG is set in the checkout configuration,
+    not just in your shell.
+
+    If setup prints an administrator command, have your admin run it,
+    then rerun the same setup command.
+    Guide: README.md#setting-up-backup-and-restore
+
+  Check
+    status          Show maintenance status or labeled workload-only status.
+    list-backups    List this checkout's backups and restore eligibility.
+    check-release   Check GitHub for a newer release; change nothing.
+
+  Back up or restore
+    backup          Stop workloads temporarily, back up PVCs, then resume.
+    logs OPERATION  Follow progress or check the result.
+    restore BACKUP --accept-data-loss
+                    Take a safety backup, then replace this instance's data.
+                    Writes made after the selected backup will be lost.
+
+  Host commands use the configured checkout, not a namespace or ENV_FILE override.
 
 Credential operations (separate, explicit):
   ./maintenance.sh reconcile-api-key --source secret

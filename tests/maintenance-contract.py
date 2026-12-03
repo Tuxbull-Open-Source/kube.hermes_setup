@@ -67,6 +67,14 @@ class MaintenanceContract(unittest.TestCase):
                 self.assertIn('checkout configuration', result.stdout)
         self.assertFalse(self.calls.exists())
 
+    def test_main_help_separates_maintenance_tasks_with_blank_lines(self):
+        result = self.run_cli('--help')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('Host maintenance/recovery:\n\n  Set up\n', result.stdout)
+        self.assertIn('\n\n  Check\n', result.stdout)
+        self.assertIn('\n\n  Back up or restore\n', result.stdout)
+        self.assertIn('Writes made after the selected backup will be lost.', result.stdout)
+
     def test_release_check_is_readonly_and_update_hint_is_fast_forward_only(self):
         import importlib.util
         from unittest.mock import patch

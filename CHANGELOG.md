@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [v3.0.5]
+
+- Group maintenance help by setup, checks, and recovery, with blank lines
+  between sections so it is easier to scan in a terminal. The kubeconfig
+  guidance and restore data-loss warning remain visible. No maintenance behavior,
+  privileged helper, application images, or workload manifests changed.
+
 ## [v3.0.4]
 
 Maintenance operator guidance update. No change to application images, workload
