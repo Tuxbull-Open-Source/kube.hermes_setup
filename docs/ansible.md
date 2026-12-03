@@ -39,17 +39,17 @@ ENV_FILE=./hermes.env ./install.sh
 
 The packages are installed into `/opt/data/addon-venv`, backed by a uv-managed Python runtime under `/opt/data/uv`. Both paths are PVC-backed and survive Pod recreation. Because the Python runtime is under `/opt/data`, the same Ansible CLI works from the `hermes-agent`, `hermes-dashboard`, and `hermes-webui` containers.
 
-When `HERMES_ANSIBLE_SETUP=true`, `install.sh` adds `ansible==${HERMES_ANSIBLE_VERSION}` to the generated requirements copied into the bootstrap archive. This works with either profile and does not modify a source `requirements.txt`. The system architect profile still defaults Ansible and SSH to enabled; explicit values in `hermes.env` override profile defaults.
+When `HERMES_ANSIBLE_SETUP=true`, `install.sh` adds `ansible==${HERMES_ANSIBLE_VERSION}` to the generated requirements copied into the bootstrap archive. This works with any bundled profile and does not modify a source `requirements.txt`. The system administrator and system architect profiles default Ansible and SSH to enabled. The personal profile defaults Ansible to disabled and SSH to enabled. Explicit values in `hermes.env` override profile defaults.
 
 For a custom override without the profile system, copy the shared layer and desired profile manually, then point `HERMES_BOOTSTRAP_DIR` at the merged result.
 
-The installer also ensures this Ansible project directory exists on the shared workspace PVC, even when no bootstrap directory is provided:
+When Ansible is enabled, the installer also ensures this project directory exists on the shared workspace PVC, even when no bootstrap directory is provided:
 
 ```text
 /workspace/ansible/
 ```
 
-If `HERMES_BOOTSTRAP_DIR=./bootstrap` is set, the example Ansible files from `bootstrap/workspace/ansible/` are copied there in `missing` mode. If no bootstrap files are present, the init job creates a safe default `ansible.cfg`, `inventory/hosts.ini`, and the standard subdirectories.
+If `HERMES_BOOTSTRAP_DIR=./bootstrap` is set, the example Ansible files from `bootstrap/workspace/ansible/` are copied there in `missing` mode. If no bootstrap files are present, the init job creates a default `ansible.cfg`, `inventory/hosts.ini`, and the standard subdirectories. The fallback does not create `playbooks/ping-local.yml` or the Galaxy requirements files used below; use the seeded or operator-provided files for those commands.
 
 ## Verify
 

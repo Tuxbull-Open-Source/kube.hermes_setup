@@ -1,5 +1,7 @@
 # Hermes installer 2.9.0 release preparation
 
+> Historical release handoff. For current installer usage, see the [README](../README.md) and [host maintenance guide](host-maintenance.md).
+
 This document prepares an installer release. It does not publish the `v2.9.0`
 tag or a GitHub Release and does not change application images automatically.
 The project's lab-only/experimental warning remains in force.

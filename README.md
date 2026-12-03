@@ -19,8 +19,10 @@ of a public CLI entrypoint: `maintain.sh` is removed; use `maintenance.sh` inste
 There is no compatibility wrapper or symlink. Update scripts and automation that
 invoke the removed name. Installer versions
 are separate from application image versions, and updating this checkout does not
-upgrade a running instance. This release-preparation PR does not create a tag or
-publish a release; those actions require review and merge first.
+upgrade a running instance. The published installer source is tagged
+[`v3.0.0`](https://github.com/Tuxbull-Open-Source/kube.hermes_setup/releases/tag/v3.0.0).
+Fresh installs use pinned component image defaults, not necessarily the latest
+upstream stable images.
 
 New installations with Ansible enabled default to **15.1.0**, with Python **3.13**
 unchanged. Explicit saved pins and existing persistent addon environments are
@@ -74,20 +76,19 @@ and contains the full implementation. Bare `upgrade` refuses to act instead of
 merely restarting images. `provision-host.sh` remains a separate enrollment
 entrypoint; the privileged helper boundary is unchanged.
 
-To review the **3.0.0 release preparation**, use a separate checkout
-(choose an unused directory; after merge use the approved merge commit):
+To inspect the published installer source, use a separate checkout in an unused
+directory:
 
 ```bash
-git clone --branch refactor/single-maintenance-entrypoint --single-branch \
+git clone --branch v3.0.0 --single-branch \
   https://github.com/Tuxbull-Open-Source/kube.hermes_setup.git kube.hermes_setup-review
 cd kube.hermes_setup-review
-git log -1 --oneline
+git rev-parse HEAD
 ./maintenance.sh --help
 ```
 
-Review and record the exact commit before provisioning it. This only obtains
-source and shows help: it installs no host helper and changes no cluster
-resources. Do not treat a moving branch as a published release tag.
+Review and record the exact commit before provisioning it. These commands do not
+install host helpers or change cluster resources.
 
 An administrator must first provision the [repository-owned root helpers, source
 snapshot and checkout binding](docs/host-maintenance.md#administrator-provisioning-and-trust-boundary).

@@ -1,7 +1,7 @@
 # Repository-owned host maintenance and recovery
 
 The installer keeps **all project-specific execution code in this repository**.
-In the unreleased 3.0.0 candidate, `maintenance.sh` is the single maintenance script
+Starting with 3.0.0, `maintenance.sh` is the single maintenance script
 with the full implementation. The former `maintain.sh` entrypoint is removed,
 without a wrapper or symlink; update callers to `maintenance.sh`.
 `provision-host.sh` remains the distinct enrollment entrypoint.

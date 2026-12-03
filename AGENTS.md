@@ -86,20 +86,22 @@ auth.json
 5. Treat backups as sensitive. They include `/opt/data` and may contain OAuth state, sessions, memories, skills, credentials, and workspace files.
 6. Before every commit, run a leak scan for private hostnames and common secret patterns.
 
-Recommended leak-scan pattern:
+Recommended leak-scan pattern for staged, tracked files:
 
 ```bash
-# Define these locally for your environment. Do not hard-code private hostnames here.
-SECRET_REGEX='<common-token-or-private-key-regex>'
-PRIVATE_HOST_REGEX='<your-private-domain-regex>'
+# Set both regexes locally; do not commit private domains or sample secrets.
+: "${SECRET_REGEX:?Set a local secret-detection regex}"
+: "${PRIVATE_HOST_REGEX:?Set a local private-domain regex}"
 
-grep -RInE "$SECRET_REGEX|$PRIVATE_HOST_REGEX" . \
-  --exclude-dir=.git \
-  --exclude-dir=.rendered \
-  --exclude='hermes.env' \
-  --exclude='her-test.env' \
-  && { echo 'possible leak found' >&2; exit 1; } \
-  || true
+if git grep --cached -IlE -e "$SECRET_REGEX|$PRIVATE_HOST_REGEX" --; then
+  printf '%s\n' 'Possible leak: inspect the listed files privately.' >&2
+  exit 1
+else
+  case $? in
+    1) ;;  # No matches.
+    *) printf '%s\n' 'Leak scan failed.' >&2; exit 2 ;;
+  esac
+fi
 ```
 
 ## Standard validation commands
@@ -107,7 +109,9 @@ grep -RInE "$SECRET_REGEX|$PRIVATE_HOST_REGEX" . \
 Run these before committing normal repo changes:
 
 ```bash
-bash -n configure.sh install.sh maintenance.sh doctor.sh
+for script in configure.sh install.sh maintenance.sh doctor.sh provision-host.sh; do
+  bash -n "$script" || exit
+done
 python3 -m py_compile scripts/render_template.py scripts/prepare_requirements.py
 ./tests/profile-composition.sh
 ./tests/bootstrap-soul.sh
@@ -117,7 +121,10 @@ python3 -m py_compile scripts/render_template.py scripts/prepare_requirements.py
 ./tests/ssh-identity.sh
 ./tests/credentials.sh
 ./tests/reconcile-api-key.sh
-./tests/backup.sh
+python3 tests/private-artifact-boundary.py
+python3 tests/host-provisioning.py
+python3 tests/host-recovery.py
+python3 tests/velero-recovery.py
 rm -rf scripts/__pycache__
 ```
 
@@ -162,7 +169,7 @@ Changes to profile composition, defaults, bootstrap archives, init behavior, SSH
 2. Install K3s, wait for the node, DNS, storage provisioner, metrics server, and Traefik to become ready, and use a lab-only TLS certificate whose names are public-safe placeholders in any committed report.
 3. Deploy the minimum required matrix from clean namespaces/PVCs: Agent-only, Dashboard, WebUI, Browserless, and full stack. For any change touching shared manifests or installer sequencing, the full-stack case is mandatory. Require every enabled deployment and the init job to become ready; a single healthy Agent does not satisfy this gate.
 4. After every rollout, inspect `get pods`, events, current logs, and `--previous` logs for each enabled deployment. A `CrashLoopBackOff`, startup exit, failed readiness probe, or image/package build failure is a hard failure even if other components are healthy.
-5. Verify the personal runtime has exactly `markdown-pdf` and `hermes-workspace-manager`, exactly one persistent SSH key selected by OpenSSH from every runtime account home, no `/workspace/ansible`, an empty `ANSIBLE_CONFIG`, and no Ansible package. Exercise the Markdown-to-PDF renderer and validate the produced PDF header, page count, and extracted text.
+5. Verify a fresh personal runtime has the three shared skills listed in its `skills.txt` and the two profile-local skills, exactly one persistent SSH key selected by OpenSSH from every runtime account home, no `/workspace/ansible`, an empty `ANSIBLE_CONFIG`, and no Ansible package. Exercise the Markdown-to-PDF renderer and validate the produced PDF header, page count, and extracted text.
 6. Run the Hermes CLI directly in the Agent container (`hermes --version`) and exercise any changed interactive CLI path through a real TTY. Do not use `sh -lc` as proof of CLI absence because login shells can reset the image `PATH`.
 7. Use real Chromium against the deployed HTTPS ingress whenever WebUI is enabled. Verify the login page, rejection of an invalid password, acceptance of the configured password, authenticated UI content, a clean authenticated browser console, and a visually inspected screenshot. Curl-only checks do not satisfy WebUI validation.
 8. Rerun `install.sh` unchanged for the same deployment and prove rollout success, Secret hash stability, PVC identity preservation, and persistence of a test artifact.
@@ -202,7 +209,7 @@ Keep this restart behavior. It prevents Browserless token mismatch and stale das
 
 ## Authentication model
 
-There are two app auth layers:
+In `local-password` mode, the enabled apps use these separate auth layers:
 
 1. Dashboard internal BasicAuth.
    - Configured when Dashboard is enabled.
@@ -211,6 +218,8 @@ There are two app auth layers:
    - Configured when WebUI is enabled.
    - `HERMES_WEBUI_PASSWORD` is read from `secret/hermes-dashboard-auth:password`.
    - Therefore WebUI password == `DASHBOARD_AUTH_PASSWORD`.
+
+In `external-oidc` mode, local password references are omitted; see the [SSO configuration guide](docs/sso-integration.md).
 
 Do not set `HERMES_WEBUI_ONBOARDING_OPEN=1` as a steady-state default. It is only a temporary bootstrap escape hatch for upstream WebUI behavior when auth is not yet enabled.
 

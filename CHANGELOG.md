@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- Point operator guidance at the published 3.0.0 release and distinguish direct
+  lab reinstalls from enrolled host upgrades. Refresh bootstrap examples and
+  maintainer verification commands without changing installer behavior.
+
 ## [v3.0.0] - 2026-12-02
 
 Release preparation following v2.9.1. Removing a public CLI entrypoint is a
