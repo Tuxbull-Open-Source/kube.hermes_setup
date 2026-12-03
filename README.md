@@ -61,6 +61,9 @@ cd kube.hermes_setup
 
 The configurator writes Git-ignored deployment files under `current_config/`. Review them before installation. Use [`examples/hermes.env.example`](examples/hermes.env.example) as the complete configuration-variable reference.
 
+The [installer script flowcharts](docs/installer-flowcharts.md) show how setup,
+installation, host enrollment, and diagnostics work.
+
 Before testing this lab setup, read the security, operations, and QA guides:
 
 ```bash
@@ -209,6 +212,7 @@ intentional recovery restores the whole instance and discards subsequent writes.
 | Guide | Purpose |
 |---|---|
 | [`docs/host-maintenance.md`](docs/host-maintenance.md) | Explicit instance enrollment, sealed stable-image plans, privileged host service, logs and recovery boundaries |
+| [`docs/installer-flowcharts.md`](docs/installer-flowcharts.md) | Step-by-step diagrams for configuration, installation, host enrollment, and diagnostics |
 | [`docs/maintenance-flowcharts.md`](docs/maintenance-flowcharts.md) | Step-by-step diagrams for maintenance commands, upgrade, backup, and restore |
 | [`docs/operations.md`](docs/operations.md) | Installation lifecycle, maintenance, upgrades, operator-owned Velero recovery, credentials, bootstrap behavior, and persistent tooling |
 | [`docs/persistent-software.md`](docs/persistent-software.md) | Persistent Python addons, Node/npm/npx runtime, caches, project dependencies, custom-image boundary, upgrades, and backup behavior |
