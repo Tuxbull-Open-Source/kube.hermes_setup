@@ -4,20 +4,31 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
-- Add `maintenance.sh setup` to enroll or refresh a checkout and verify read-only
-  maintenance. If administrator preparation is missing, print a command for the
-  exact revision. Add a step-by-step guide from a fresh Velero cluster to the
-  first verified backup.
-- Add `maintenance.sh check-release` to compare the checkout with GitHub's latest
-  published stable release and show safe fast-forward upgrade commands.
+## [v3.0.3]
 
-- Explain how to enable backup and restore in the README, maintenance help, and
-  missing-helper diagnostics. Label fallback status as workload-only.
+Maintenance setup and diagnostics update. Application image defaults, deployment
+manifests, and existing workloads are unchanged. No reinstall is needed to
+enable host maintenance.
 
-- Let regular installations enroll for host maintenance without changing their
-  bootstrap, addons, or image references. Keep restore and upgrade gates, report
-  a missing checkout binding explicitly, and install the new helper alongside
-  the previous generation.
+- Start with `./maintenance.sh setup [--kubeconfig PROTECTED_PATH]` from the
+  intended checkout. It displays the target namespace and revision, prints an
+  administrator command if host preparation is missing, and verifies `status`
+  and `list-backups` after enrollment. Setup does not start a backup or restart
+  Pods. Rerun it after a Git update to align the protected checkout binding.
+- Enroll regular installations without changing bootstrap, addons, or image
+  references. This release adds a side-by-side v3 host helper; older helpers
+  are not replaced. Restore and upgrade retain their operation-specific safety
+  checks, including immutable image requirements where applicable.
+- Missing host helpers and missing checkout bindings report different errors.
+  The workload-only `status` fallback is labeled and does not imply backup or
+  restore readiness.
+- Run `./maintenance.sh check-release` to compare the checkout with the latest
+  published stable GitHub release. The command prints fast-forward instructions
+  when applicable and never modifies Git or Kubernetes itself.
+- Follow the [fresh install and first verified backup guide](docs/fresh-install.md)
+  to go from a cluster with working Velero to an enrolled Hermes installation.
+  The [host maintenance guide](docs/host-maintenance.md#administrator-provisioning-and-trust-boundary)
+  explains the administrator handoff and supported manual setup.
 
 ## [v3.0.2]
 
