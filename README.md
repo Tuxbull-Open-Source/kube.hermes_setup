@@ -70,6 +70,9 @@ Before testing this lab setup, read the security, operations, and QA guides:
 
 ## Existing installations: maintenance and upgrade
 
+See the [maintenance flowcharts](docs/maintenance-flowcharts.md) for a step-by-step
+view of planning an upgrade, taking a backup, and restoring an instance.
+
 For an existing 2.7.x or 2.8.0-candidate installation, **do not rerun the wizard**
 to adopt this feature. Retain private configuration and legacy recovery evidence.
 All new project recovery code now comes from this repository; external backend
@@ -206,6 +209,7 @@ intentional recovery restores the whole instance and discards subsequent writes.
 | Guide | Purpose |
 |---|---|
 | [`docs/host-maintenance.md`](docs/host-maintenance.md) | Explicit instance enrollment, sealed stable-image plans, privileged host service, logs and recovery boundaries |
+| [`docs/maintenance-flowcharts.md`](docs/maintenance-flowcharts.md) | Step-by-step diagrams for maintenance commands, upgrade, backup, and restore |
 | [`docs/operations.md`](docs/operations.md) | Installation lifecycle, maintenance, upgrades, operator-owned Velero recovery, credentials, bootstrap behavior, and persistent tooling |
 | [`docs/persistent-software.md`](docs/persistent-software.md) | Persistent Python addons, Node/npm/npx runtime, caches, project dependencies, custom-image boundary, upgrades, and backup behavior |
 | [`docs/security.md`](docs/security.md) | Secrets, authentication, TLS, container security, Browserless/CDP controls, and backup protection |
