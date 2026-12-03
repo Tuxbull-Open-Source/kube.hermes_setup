@@ -157,6 +157,31 @@ vendor NetworkPolicy names before cluster writes; they never auto-delete them.
 Unrelated policies remain untouched and must be independently reviewed and tested
 for additive allows. See [isolation limits](docs/host-maintenance.md#qualification-and-isolated-rehearsal).
 
+### Setting up backup and restore
+
+Installing Hermes or pulling this repository does **not** enable host backup and
+restore. The setup has two parts:
+
+1. **Host administrator:** Install the reviewed v3 provisioner once on the host
+   and stage the exact commit you intend to use. Follow the [administrator setup
+   commands](docs/host-maintenance.md#administrator-provisioning-and-trust-boundary).
+   You need working Velero with an explicitly chosen writable storage location and
+   an existing protected kubeconfig for the maintenance helper.
+2. **Checkout owner:** Set `HERMES_VELERO_STORAGE_LOCATION` in this checkout's
+   configuration. Then enroll the checkout and verify the binding:
+
+   ```bash
+   ./provision-host.sh --revision "$(git rev-parse HEAD)" --kubeconfig /protected/existing/kubeconfig
+   ./maintenance.sh status
+   ./maintenance.sh list-backups
+   ```
+
+   Replace the example kubeconfig path with the administrator-provided path, or
+   omit `--kubeconfig` if it is already set in the checkout configuration. Confirm
+   both commands report the intended namespace. If `status` says **Workload
+   status only**, it is showing Kubernetes workload information, not confirming
+   maintenance readiness. A Git pull alone does not update an existing binding.
+
 **Recovery warning:** upgrade uses a fresh eligible operator-owned Velero cold
 backup. There is no automatic rollback, data rewind, or blind retry after failure.
 An image downgrade alone does not undo data migrations. Inspect protected evidence

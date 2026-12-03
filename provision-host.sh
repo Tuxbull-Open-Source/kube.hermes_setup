@@ -10,7 +10,7 @@ if [[ $# -eq 0 || "${1:-}" == --help || "${1:-}" == -h ]]; then
     'Enroll this configured checkout; no namespace/env override, no app resource writes.' \
     'Requires clean tracked checkout at FULL_COMMIT and a reviewed protected source snapshot.' \
     'Initial bootstrap is an administrator review/staging procedure, not sudo of checkout code.' \
-    'Read scripts/provision_host.py (module documentation or python3 scripts/provision_host.py --help).' \
+    'Follow docs/host-maintenance.md#administrator-provisioning-and-trust-boundary.' \
     'Administrator installs the reviewed provisioner at /usr/local/libexec/hermes-provision-host-v3.py,' \
     'then stages a separately reviewed git archive using its --stage-archive interface.' \
     'No sudoers changes. Subsequent operations use ./maintenance.sh.'
@@ -38,7 +38,7 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OB
 [[ "$(git --no-replace-objects -C "$ROOT_DIR" rev-parse --show-toplevel)" == "$ROOT_DIR" ]] || { printf 'Launcher must belong to the repository root.\n' >&2; exit 2; }
 [[ "$(git --no-replace-objects -C "$ROOT_DIR" rev-parse HEAD)" == "$revision" ]] || { printf 'Checkout HEAD differs from reviewed revision.\n' >&2; exit 2; }
 [[ -z "$(git --no-replace-objects -C "$ROOT_DIR" -c core.fsmonitor=false status --porcelain --untracked-files=no)" ]] || { printf 'Tracked checkout changes must be reviewed and committed first.\n' >&2; exit 2; }
-[[ -f "$HELPER" && ! -L "$HELPER" && -x "$HELPER" ]] || { printf 'Administrator-reviewed provisioner not installed; see --help. Nothing was enrolled.\n' >&2; exit 2; }
+[[ -f "$HELPER" && ! -L "$HELPER" && -x "$HELPER" ]] || { printf 'ERROR: Administrator-reviewed provisioner missing or unusable: %s\nAsk the host administrator to follow docs/host-maintenance.md#administrator-provisioning-and-trust-boundary. Nothing was enrolled.\n' "$HELPER" >&2; exit 2; }
 # Verify trust before sudo executes the helper; checking from inside its Python
 # body alone would be too late. Once every parent is protected, the operator
 # cannot replace the checked file between this check and sudo.
