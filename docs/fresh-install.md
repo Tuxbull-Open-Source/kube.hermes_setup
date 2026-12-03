@@ -93,3 +93,7 @@ Run this only in a window where your new instance can briefly stop:
 ```
 
 Replace `OPERATION_ID` with the ID reported on launch. “Started” is not “completed.” Check that the backup sealed, both PVC volume backups completed, and original workloads resumed. A review of restore eligibility is not a restore test. A restore replaces the enrolled instance and discards writes after the selected point; see [the recovery guide](host-maintenance.md#operator-commands) before attempting it.
+
+For live progress, copy the printed `watch` command (it refreshes every five
+seconds). Press Ctrl-C to stop watching; the backup keeps running independently.
+If `watch` is unavailable or sudo prompts, run the one-shot `logs` command above.

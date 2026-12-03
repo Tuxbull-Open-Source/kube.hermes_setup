@@ -30,6 +30,29 @@ case "${1:-}" in
       exit 2
     fi
     [[ -z "${ENV_FILE:-}" ]] || { printf 'Host maintenance uses the checkout configuration; ENV_FILE override is not supported.\n' >&2; exit 2; }
+    if [[ $1 == backup ]]; then
+      # Preserve the helper's machine-readable stdout, including its newlines.
+      # Add operator guidance on stderr without changing the enrolled helper.
+      launch_rc=0
+      launch_output=$(
+        launch_rc=0
+        /usr/bin/sudo "$HOST_HELPER" --checkout "$ROOT_DIR" "$@" || launch_rc=$?
+        printf '\001'
+        exit "$launch_rc"
+      ) || launch_rc=$?
+      launch_output=${launch_output%$'\001'}
+      printf '%s' "$launch_output"
+      if ((launch_rc == 0)) && [[ $launch_output == *'state: started, not completed'* ]]; then
+        while IFS= read -r line; do
+          if [[ $line =~ ^operation:\ (checkout-[0-9a-f]{24}-[0-9a-f]{12})$ ]]; then
+            printf 'Follow progress (if watch is installed): watch -n 5 -x -- bash %q logs %q\n' \
+              "$ROOT_DIR/maintenance.sh" "${BASH_REMATCH[1]}" >&2
+            break
+          fi
+        done <<< "$launch_output"
+      fi
+      exit "$launch_rc"
+    fi
     exec /usr/bin/sudo "$HOST_HELPER" --checkout "$ROOT_DIR" "$@" ;;
   status)
     if [[ -x "$HOST_HELPER" ]]; then

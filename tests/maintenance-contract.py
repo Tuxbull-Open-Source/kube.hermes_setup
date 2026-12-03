@@ -115,6 +115,31 @@ class MaintenanceContract(unittest.TestCase):
         self.assertIn('docs/host-maintenance.md', result.stderr)
         self.assertIn('-n hermes get pods,svc,ingress,networkpolicy -o wide', self.calls.read_text())
 
+    def test_backup_launch_keeps_one_shot_hint_and_adds_watch_on_stderr(self):
+        op = 'checkout-' + 'a' * 24 + '-' + 'b' * 12
+        helper = self.directory / 'host-helper'
+        helper.touch(mode=0o700)
+        sudo = self.directory / 'sudo'
+        sudo.write_text('#!/bin/sh\nprintf "%s" "$LAUNCH_OUTPUT"\nexit "$LAUNCH_RC"\n')
+        sudo.chmod(0o700)
+        launcher = self.directory / 'maintenance.sh'
+        launcher.write_text((ROOT / 'maintenance.sh').read_text()
+                            .replace('/usr/local/libexec/hermes-maintenance-v3.py', str(helper))
+                            .replace('/usr/bin/sudo', str(sudo)))
+        env = {key: value for key, value in self.env.items() if key != 'ENV_FILE'}
+        output = f'state: started, not completed\noperation: {op}\nnext: maintenance.sh logs {op}\n'
+        for code in (0, 7):
+            with self.subTest(code=code):
+                result = subprocess.run(['bash', str(launcher), 'backup'],
+                                        env={**env, 'LAUNCH_OUTPUT': output, 'LAUNCH_RC': str(code)},
+                                        text=True, capture_output=True, timeout=15)
+                self.assertEqual(result.returncode, code)
+                self.assertEqual(result.stdout, output)
+                if code == 0:
+                    self.assertIn(f'watch -n 5 -x -- bash {launcher} logs {op}', result.stderr)
+                else:
+                    self.assertNotIn('watch', result.stderr)
+
     def test_host_command_routing_with_isolated_helper(self):
         # Substitute only fixed executable paths in a disposable copy. Never
         # install a helper or invoke real sudo/cluster commands from this test.
