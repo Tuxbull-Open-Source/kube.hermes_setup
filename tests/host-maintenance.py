@@ -58,6 +58,13 @@ class Contract(unittest.TestCase):
                            source=str(root), env_file=str(protected), kubeconfig='/config',
                            binding_version=2, velero={'namespace': 'velero', 'storage_location': 'fixture-store', 'ttl': '720h'})
             config = root / (host.binding_id(root) + '.json')
+            with self.assertRaisesRegex(host.Error, 'This checkout is not enrolled'):
+                with patch.object(host, 'CONFIG', root), patch.object(host, 'trusted', side_effect=Path):
+                    host.profile(str(root))
+            config.write_text('{invalid')
+            with self.assertRaisesRegex(host.Error, 'binding is not valid JSON'):
+                with patch.object(host, 'CONFIG', root), patch.object(host, 'trusted', side_effect=Path):
+                    host.profile(str(root))
             config.write_text(json.dumps(binding))
             (root / 'scripts').mkdir()
             helper = root / 'scripts/host_maintenance.py'

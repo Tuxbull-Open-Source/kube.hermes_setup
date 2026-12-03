@@ -3,7 +3,7 @@
 # Never run this operator-writable launcher as root; never sudo checkout Python.
 set -euo pipefail
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
-HELPER=/usr/local/libexec/hermes-provision-host.py
+HELPER=/usr/local/libexec/hermes-provision-host-v3.py
 if [[ $# -eq 0 || "${1:-}" == --help || "${1:-}" == -h ]]; then
   printf '%s\n' \
     'Usage: ./provision-host.sh --revision FULL_COMMIT [--kubeconfig PROTECTED_PATH]' \
@@ -11,7 +11,7 @@ if [[ $# -eq 0 || "${1:-}" == --help || "${1:-}" == -h ]]; then
     'Requires clean tracked checkout at FULL_COMMIT and a reviewed protected source snapshot.' \
     'Initial bootstrap is an administrator review/staging procedure, not sudo of checkout code.' \
     'Read scripts/provision_host.py (module documentation or python3 scripts/provision_host.py --help).' \
-    'Administrator installs the reviewed provisioner at /usr/local/libexec/hermes-provision-host.py,' \
+    'Administrator installs the reviewed provisioner at /usr/local/libexec/hermes-provision-host-v3.py,' \
     'then stages a separately reviewed git archive using its --stage-archive interface.' \
     'No sudoers changes. Subsequent operations use ./maintenance.sh.'
   exit 0
@@ -44,7 +44,7 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OB
 # cannot replace the checked file between this check and sudo.
 /usr/bin/python3 -I -c '
 import os, pathlib, stat, sys
-p = pathlib.Path("/usr/local/libexec/hermes-provision-host.py")
+p = pathlib.Path("/usr/local/libexec/hermes-provision-host-v3.py")
 try:
     for item in (p, *p.parents):
         s = item.lstat()
@@ -58,7 +58,7 @@ except (OSError, ValueError):
     sys.exit("Provisioner or parents are not protected root-owned paths; refusing sudo.")
 '
 if ! protocol="$(/usr/bin/sudo "$HELPER" --protocol-version 2>/dev/null)" ||
-   [[ "$protocol" != hermes-enrollment-v2-isolated-helper ]]; then
+   [[ "$protocol" != hermes-enrollment-v3-regular-install ]]; then
   printf 'Cannot verify isolated-helper provisioning support. Have an administrator install the reviewed provisioner and verify sudo access; no enrollment was attempted.\n' >&2
   exit 2
 fi

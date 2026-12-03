@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- Let regular installations enroll for host maintenance without changing their
+  bootstrap, addons, or image references. Keep restore and upgrade gates, report
+  a missing checkout binding explicitly, and install the new helper alongside
+  the previous generation.
+
 ## [v3.0.2]
 
 Documentation-only patch. No installer behavior, manifests, image pins, or

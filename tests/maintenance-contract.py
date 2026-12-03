@@ -67,7 +67,7 @@ class MaintenanceContract(unittest.TestCase):
         sudo.chmod(0o700)
         launcher = self.directory / 'maintenance.sh'
         source = (ROOT / 'maintenance.sh').read_text()
-        launcher.write_text(source.replace('/usr/local/libexec/hermes-maintenance-v2.py',
+        launcher.write_text(source.replace('/usr/local/libexec/hermes-maintenance-v3.py',
                                            str(helper)).replace('/usr/bin/sudo', str(sudo)))
         launcher.chmod(0o700)
         env = {key: value for key, value in self.env.items() if key != 'ENV_FILE'}
