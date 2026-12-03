@@ -8,19 +8,36 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+HOST_HELPER=/usr/local/libexec/hermes-maintenance-v3.py
+
+host_setup_hint() {
+  printf '%s\n' \
+    '1. Have the host administrator install the reviewed v3 provisioner and stage the exact checkout commit:' \
+    '   docs/host-maintenance.md#administrator-provisioning-and-trust-boundary' \
+    '2. As the checkout owner, run ./provision-host.sh --revision "$(git rev-parse HEAD)".' \
+    '   If KUBECONFIG is not set in the checkout config, add --kubeconfig with the administrator-provided path.' \
+    '3. Verify with ./maintenance.sh status and ./maintenance.sh list-backups.' >&2
+}
+
 # One checkout owns one configured namespace. Never select a second target.
 case "${1:-}" in
   --instance) printf 'Instance selection is not supported; use this checkout configuration.\n' >&2; exit 2 ;;
   upgrade|plan|render|logs|backup|list-backups|restore)
     [[ "${1:-}" != upgrade || $# -eq 2 ]] || { printf 'Usage: maintenance.sh upgrade PLAN\nNo rollout was started.\n' >&2; exit 2; }
-    [[ -x /usr/local/libexec/hermes-maintenance-v3.py ]] || { printf 'Host helper not provisioned for this checkout. No rollout was started.\n' >&2; exit 2; }
+    if [[ ! -x "$HOST_HELPER" ]]; then
+      printf 'ERROR: Host maintenance helper is not installed or not executable: %s\nNo rollout was started.\n' "$HOST_HELPER" >&2
+      host_setup_hint
+      exit 2
+    fi
     [[ -z "${ENV_FILE:-}" ]] || { printf 'Host maintenance uses the checkout configuration; ENV_FILE override is not supported.\n' >&2; exit 2; }
-    exec /usr/bin/sudo /usr/local/libexec/hermes-maintenance-v3.py --checkout "$ROOT_DIR" "$@" ;;
+    exec /usr/bin/sudo "$HOST_HELPER" --checkout "$ROOT_DIR" "$@" ;;
   status)
-    if [[ -x /usr/local/libexec/hermes-maintenance-v3.py ]]; then
+    if [[ -x "$HOST_HELPER" ]]; then
       [[ -z "${ENV_FILE:-}" ]] || { printf 'Host maintenance uses the checkout configuration; ENV_FILE override is not supported.\n' >&2; exit 2; }
-      exec /usr/bin/sudo /usr/local/libexec/hermes-maintenance-v3.py --checkout "$ROOT_DIR" "$@"
-    fi ;;
+      exec /usr/bin/sudo "$HOST_HELPER" --checkout "$ROOT_DIR" "$@"
+    fi
+    printf 'Workload status only: the host maintenance helper is unavailable; backup/restore readiness is not verified.\n' >&2
+    host_setup_hint ;;
 esac
 # Rotation input passed explicitly in the process environment must survive
 # sourcing an env file that intentionally keeps generated values blank.
@@ -134,7 +151,11 @@ Usage:
   ./maintenance.sh restore BACKUP --accept-data-loss
 
 Host maintenance/recovery:
-  Provision this checkout using the repository's reviewed host setup first.
+  First-time setup: see README.md#setting-up-backup-and-restore.
+  The host administrator installs the reviewed provisioner and stages the commit
+  (docs/host-maintenance.md#administrator-provisioning-and-trust-boundary).
+  Then enroll this checkout as its owner: ./provision-host.sh --help.
+  Verify with status and list-backups before starting a backup or restore.
   Requires existing Kubernetes/Velero, Python with PyYAML, and systemd/sudo.
   backup: cold PVC backup with temporary application downtime; restores replicas.
   restore: safety backup, then destructive replacement of this instance's data.

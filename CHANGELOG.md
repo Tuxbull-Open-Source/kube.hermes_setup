@@ -4,6 +4,9 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- Explain how to enable backup and restore in the README, maintenance help, and
+  missing-helper diagnostics. Label fallback status as workload-only.
+
 - Let regular installations enroll for host maintenance without changing their
   bootstrap, addons, or image references. Keep restore and upgrade gates, report
   a missing checkout binding explicitly, and install the new helper alongside

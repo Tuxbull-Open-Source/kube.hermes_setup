@@ -56,6 +56,34 @@ class MaintenanceContract(unittest.TestCase):
             self.assertIn(f"./maintenance.sh {command}", result.stdout)
         self.assertFalse(self.calls.exists())
 
+    def test_missing_host_helper_explains_how_to_enable_backup_and_restore(self):
+        launcher = self.directory / 'maintenance.sh'
+        source = (ROOT / 'maintenance.sh').read_text()
+        launcher.write_text(source.replace('/usr/local/libexec/hermes-maintenance-v3.py',
+                                           str(self.directory / 'missing-helper')))
+        for args in [('backup',), ('list-backups',), ('restore', 'example', '--accept-data-loss')]:
+            with self.subTest(args=args):
+                result = subprocess.run(['bash', str(launcher), *args], env=self.env,
+                                        text=True, capture_output=True, timeout=15)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn('Host maintenance helper is not installed', result.stderr)
+                self.assertIn('docs/host-maintenance.md#administrator-provisioning-and-trust-boundary', result.stderr)
+                self.assertIn('./provision-host.sh', result.stderr)
+                self.assertIn('No rollout was started', result.stderr)
+        self.assertFalse(self.calls.exists())
+
+    def test_status_fallback_is_labeled_workload_only(self):
+        launcher = self.directory / 'maintenance.sh'
+        source = (ROOT / 'maintenance.sh').read_text()
+        launcher.write_text(source.replace('/usr/local/libexec/hermes-maintenance-v3.py',
+                                           str(self.directory / 'missing-helper')))
+        result = subprocess.run(['bash', str(launcher), 'status'], env=self.env,
+                                text=True, capture_output=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('Workload status only', result.stderr)
+        self.assertIn('docs/host-maintenance.md', result.stderr)
+        self.assertIn('-n hermes get pods,svc,ingress,networkpolicy -o wide', self.calls.read_text())
+
     def test_host_command_routing_with_isolated_helper(self):
         # Substitute only fixed executable paths in a disposable copy. Never
         # install a helper or invoke real sudo/cluster commands from this test.
