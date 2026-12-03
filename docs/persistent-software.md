@@ -150,7 +150,7 @@ Pin versions and hashes according to your supply-chain policy. Rerunning `instal
 
 - before requirements are installed, `python -m pip install --upgrade pip` runs unconditionally, so pip itself is upgraded on every addon-enabled run;
 - packages removed from requirements are not automatically uninstalled;
-- `HERMES_ADDON_REQUIREMENTS=` skips addon installation but leaves an existing venv and its packages on the PVC and `PATH`;
+- `HERMES_ADDON_REQUIREMENTS=` skips profile requirements, not the Ansible requirement injected when `HERMES_ANSIBLE_SETUP=true`. An empty effective requirements set leaves an existing venv and its packages on the PVC and `PATH`;
 - when profile-provided requirements are active and `HERMES_ANSIBLE_SETUP=false`, the installer removes the Ansible declaration from the generated requirements and explicitly uninstalls `ansible` and `ansible-core`; this is the supported pruning exception;
 - changing `HERMES_ADDON_PYTHON_VERSION` installs that managed Python but does not rebuild a healthy venv that already carries the installer marker; and
 - manual `pip install` changes persist until explicitly removed or the venv is rebuilt.

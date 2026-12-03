@@ -1,9 +1,8 @@
 # Operations guide
 
-For the 2.9.0 candidate, start with the [existing-installation migration](../README.md#existing-installations-maintenance-and-upgrade)
-and [release notes](../CHANGELOG.md#v290---unreleased). The legacy commands below
-require the intended configuration. For enrolled checkouts,
-use `maintenance.sh status` and the host workflow instead.
+For changes introduced in 3.0.0, see the [existing-installation migration](../README.md#existing-installations-maintenance-and-upgrade)
+and [release notes](../CHANGELOG.md#v300---2026-12-02). For enrolled upgrades,
+backup and restore, use the [host maintenance guide](host-maintenance.md).
 
 ## Status
 
@@ -55,9 +54,10 @@ printed. These checks do not replace authenticated browser acceptance testing.
 
 ## Upgrade
 
-The example configuration and configurator default to release-tested image tags.
-For a newer reviewed release, update the three image references in
-`current_config/hermes.env`, then run:
+**Direct reinstall in an unenrolled lab:** The example configuration and wizard
+use pinned image tags, not necessarily the latest upstream stable releases. For
+an intentionally reviewed image update, edit the image references in the env
+file used by that lab checkout, then run:
 
 ```bash
 ./install.sh
@@ -66,8 +66,10 @@ For a newer reviewed release, update the three image references in
 
 `install.sh` is re-runnable. It recreates the one-shot `hermes-init-config` Job before applying the manifest so Kubernetes Job immutability does not break upgrades/retries.
 
-For host-supervised upgrades, provision the checkout binding using the
-[maintenance workflow](host-maintenance.md), then use:
+**Enrolled host upgrade:** Use the [host maintenance guide](host-maintenance.md)
+for enrollment, prerequisites, backup, plan review and acceptance. The sealed
+upgrade uses the checkout binding, not `ENV_FILE`, and disables bootstrap replay
+and addon installation. After enrollment, the entry points are:
 
 ```bash
 ./maintenance.sh plan --latest-stable
@@ -76,7 +78,7 @@ For host-supervised upgrades, provision the checkout binding using the
 
 Use the exact plan ID returned by preparation. Bare `upgrade` no longer aliases
 `restart`; it refuses to guess an instance. `maintenance.sh` is the single
-maintenance implementation. Starting with the unreleased 3.0.0 candidate, the
+maintenance implementation. Starting with 3.0.0, the
 former `maintain.sh` entrypoint is removed: update automation to `maintenance.sh`.
 There is no compatibility wrapper or symlink. Source updates still require the
 reviewed staging and explicit `provision-host.sh --revision` enrollment described
@@ -160,7 +162,7 @@ The recommended configuration lifecycle is:
 
 When `configuration_answers` already exists, starting `./configure.sh` interactively offers to reuse it. Answer `y` to pre-seed the interactive questions with the saved non-secret answers; pressing Enter accepts each saved value, while entering a new value overrides it. Answer `n` to use the normal built-in defaults instead. In both cases the questions remain interactive. Use `--from-answers` only for non-interactive replay without the questions.
 
-The operational scripts resolve configuration in this order: an explicit `ENV_FILE`, root `hermes.env` when it exists, then wizard-generated `current_config/hermes.env`. Therefore bare `./doctor.sh` and `./maintenance.sh` commands work after the wizard while preserving compatibility with manual root configuration.
+The installer, doctor and shell-only maintenance commands resolve configuration in this order: an explicit `ENV_FILE`, root `hermes.env` when it exists, then wizard-generated `current_config/hermes.env`. Host-helper commands (`plan`, `render`, `upgrade`, `logs`, `backup`, `list-backups`, `restore`, and `status` when dispatched to the helper) reject `ENV_FILE` and use the checkout-bound configuration.
 
 ## Authentication mode
 
@@ -168,7 +170,7 @@ The wizard asks for an authentication mode (`local-password` or `external-oidc`)
 
 ## Initial generated credentials
 
-When the wizard password prompt is left empty, the password is generated only when `install.sh` runs. It is intentionally absent from `hermes.env` and `configuration_answers`. The installer applies generated and reused values directly to Kubernetes Secrets; it does not store or print plaintext credentials locally. Authorized operators can retrieve all configured credentials with:
+In `local-password` mode, when the wizard password prompt is left empty, the password is generated only when `install.sh` runs. It is intentionally absent from `hermes.env` and `configuration_answers`. The installer applies generated and reused values directly to Kubernetes Secrets; it does not store or print plaintext credentials locally. Authorized operators can retrieve all configured credentials with:
 
 ```bash
 ./maintenance.sh show-passwords
@@ -186,7 +188,7 @@ echo 'HERMES_BOOTSTRAP_PROFILE=universal-system-architect' >> hermes.env
 ```
 
 ```bash
-# Or build a fully custom bootstrap directory from shared + profile:
+# Or build a custom seed with ALL shared content plus the personal profile:
 cp -a examples/bootstrap-shared ./bootstrap
 cp -a examples/bootstrap-profiles/personal-assistant/. ./bootstrap/
 ${EDITOR:-vi} ./bootstrap/SOUL.md
@@ -198,7 +200,7 @@ EOF
 ./install.sh
 ```
 
-The profile workflow uses one canonical shared skill source plus `skills.txt` selection. Profile defaults from `defaults.conf` are applied only when the operator has not set the corresponding variable. For generated profile composition, `HERMES_ANSIBLE_SETUP=false` excludes the profile's `workspace/ansible` tree as well as disabling Ansible initialization. This is non-destructive: it does not remove files already stored on a workspace PVC, and it does not filter an operator-owned custom `HERMES_BOOTSTRAP_DIR`.
+The custom example above includes the whole shared tree, including its Ansible workspace files. It does not reproduce the personal profile's curated selection. The generated profile workflow uses one canonical shared skill source plus `skills.txt` selection. Profile defaults from `defaults.conf` are applied only when the operator has not set the corresponding variable. For generated profile composition, `HERMES_ANSIBLE_SETUP=false` excludes the profile's `workspace/ansible` tree as well as disabling Ansible initialization. This is non-destructive: it does not remove files already stored on a workspace PVC, and it does not filter an operator-owned custom `HERMES_BOOTSTRAP_DIR`.
 
 Mapping:
 
@@ -215,7 +217,7 @@ workspace/               -> /workspace/
 auth.json                -> /opt/data/auth.json only with HERMES_BOOTSTRAP_INCLUDE_AUTH=true
 ```
 
-Use `HERMES_BOOTSTRAP_MODE=missing` for normal installs/upgrades. In this mode, a selected bootstrap profile replaces only recognized generic Hermes or installer SOUL text (ignoring trailing newline characters); any operator content or other customization is preserved. Use `overwrite` only when you intentionally want the bootstrap source to replace all existing same-path files. Bootstrap data, `current_config/`, and `configuration_answers` can contain personal data or credentials; keep them out of Git.
+Use `HERMES_BOOTSTRAP_MODE=missing` for normal installs and intentional direct lab reinstalls; enrolled upgrades disable bootstrap replay. In this mode, a selected bootstrap profile replaces only recognized generic Hermes or installer SOUL text (ignoring trailing newline characters); any operator content or other customization is preserved. Use `overwrite` only when you intentionally want the bootstrap source to replace all existing same-path files. Bootstrap data, `current_config/`, and `configuration_answers` can contain personal data or credentials; keep them out of Git.
 
 ## Credential status
 
@@ -378,7 +380,7 @@ Keep `HERMES_WRITE_SAFE_ROOT` on Agent, Dashboard, and WebUI so file tools use t
 
 For the complete software-layer model—including what is installer-managed, cache-only, project-local, or image-owned—see [`persistent-software.md`](persistent-software.md).
 
-The selected profile activates its own `requirements.txt` by default. Set `HERMES_ADDON_REQUIREMENTS` to override it, or set `HERMES_ADDON_REQUIREMENTS=` explicitly to disable addon packages. The requirements file is packaged into the same init Secret mechanism as bootstrap data and installed into a uv-managed Python runtime under `/opt/data`.
+The selected profile activates its own `requirements.txt` by default. Set `HERMES_ADDON_REQUIREMENTS` to override it, or set `HERMES_ADDON_REQUIREMENTS=` explicitly to skip the profile requirements. Ansible is still included when `HERMES_ANSIBLE_SETUP=true`. The requirements file is packaged into the same init Secret mechanism as bootstrap data and installed into a uv-managed Python runtime under `/opt/data`.
 
 ```bash
 cat >> hermes.env <<'EOF'
@@ -397,7 +399,7 @@ Operational properties:
 - Isolated: Hermes' own `/opt/hermes/.venv` remains first in the Agent `PATH`; do not install ad-hoc packages there.
 - Migrating: if an older non-uv addon venv exists, the init job replaces it with a uv-managed venv.
 - Python-version changes: changing `HERMES_ADDON_PYTHON_VERSION` installs that managed Python, but a healthy marked addon venv is not automatically rebuilt onto the new interpreter.
-- Manual installs are possible after the runtime exists, but they are unmanaged and non-reproducible. Use them for investigation only; put required packages in the requirements file:
+- Manual installs are unmanaged. Prefer the requirements file for reproducibility; see the [manual addon update caveats](persistent-software.md#manual-addon-update-with-full-instance-rollback) before changing an existing environment:
 
 ```bash
 kubectl -n <namespace> exec -it deploy/hermes-agent -- /bin/bash

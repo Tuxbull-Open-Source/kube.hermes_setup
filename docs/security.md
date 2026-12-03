@@ -106,7 +106,7 @@ The scripts avoid passing plaintext passwords as command-line arguments to `open
 
 ## Credential storage
 
-`install.sh` and generated-password rotation do not write plaintext credentials to local files and do not print credential values. Credentials are stored only in Kubernetes Secrets. Authorized operators can retrieve the current values when needed, for example:
+`install.sh` and generated-password rotation do not write plaintext credentials to local files and do not print credential values. The deployment sources credentials from Kubernetes Secrets. The Agent API key and Browserless connection settings can also be present in persistent runtime configuration on the PVC; protect that configuration and its backups as credential-bearing data. Authorized operators can retrieve the current values when needed, for example:
 
 ```bash
 ./maintenance.sh show-passwords
@@ -124,7 +124,7 @@ Current Hermes WebUI intentionally blocks unauthenticated remote first-password 
 HERMES_WEBUI_ONBOARDING_OPEN=1
 ```
 
-This installer does **not** set that escape hatch by default. Instead, it enables WebUI password auth at process start by injecting:
+This installer does **not** set that escape hatch by default. In `local-password` mode, it enables WebUI password auth at process start by injecting:
 
 ```yaml
 HERMES_WEBUI_PASSWORD <- secret/hermes-dashboard-auth:password
@@ -142,7 +142,7 @@ The WebUI password is therefore the same value as `DASHBOARD_AUTH_PASSWORD`. `HE
 
 Hermes Agent refuses to start the API server when `API_SERVER_KEY` is a placeholder or shorter than 16 characters. `install.sh` requires the final explicit, reused, or generated value to be at least 16 characters. Use a high-entropy value such as `openssl rand -hex 32` for explicit production configuration.
 
-Because the resolved values are persisted as unquoted dotenv/shell assignments on the shared PVC, explicit, reused, and reconciled API keys are restricted to `[A-Za-z0-9._:/+=@%-]`, while Browserless tokens use the URL-query-safe subset `[A-Za-z0-9._:/=@-]`. Whitespace, `#`, `~`, `+`, `%`, control characters, non-ASCII bytes, command substitutions, and other shell- or query-sensitive characters are rejected rather than normalized. Dashboard passwords and usernames are not subject to this persistence-specific alphabet restriction.
+Because the resolved values are persisted as unquoted dotenv/shell assignments on the shared PVC, explicit, reused, and reconciled API keys are restricted to `[A-Za-z0-9._:/+=@%-]`, while Browserless tokens use the URL-query-safe subset `[A-Za-z0-9._:/=@-]`. Values outside the respective alphabets—including whitespace, `#`, `~`, control characters and non-ASCII bytes—are rejected rather than normalized. `+` and `%` are allowed for API keys, but not for Browserless tokens. Dashboard passwords and usernames are not subject to this persistence-specific alphabet restriction.
 
 External OIDC authenticates human access to Dashboard and WebUI; it does not replace the Bearer key used by those consumers to call the internal Agent API. After a manual or external PVC migration, run `maintenance.sh reconcile-api-key --source secret` so a migrated `/opt/data/.env` cannot keep an older API key authoritative after the Kubernetes Secret has been rotated. The reconciliation path never renders or prints the key and verifies real authenticated API access after the coordinated rollout.
 

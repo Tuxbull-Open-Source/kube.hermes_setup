@@ -1,5 +1,7 @@
 # Bootstrap retention regression: qualification evidence
 
+> Historical qualification of the revision described below. For current test guidance, see the [QA runbook](qa.md).
+
 ## Scope
 
 This regression fixes host-maintenance rejection of an existing bootstrap Secret.

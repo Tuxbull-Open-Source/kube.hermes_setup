@@ -1,5 +1,7 @@
 # Repository-owned recovery qualification
 
+> Historical qualification of the revisions and component versions described below. For current procedures, see the [host maintenance guide](host-maintenance.md).
+
 ## Scope and tested revision
 
 Executed the real operator entrypoints at commit
