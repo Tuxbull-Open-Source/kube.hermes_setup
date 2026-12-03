@@ -12,15 +12,15 @@ HOST_HELPER=/usr/local/libexec/hermes-maintenance-v3.py
 
 host_setup_hint() {
   printf '%s\n' \
-    '1. Have the host administrator install the reviewed v3 provisioner and stage the exact checkout commit:' \
-    '   docs/host-maintenance.md#administrator-provisioning-and-trust-boundary' \
-    '2. As the checkout owner, run ./provision-host.sh --revision "$(git rev-parse HEAD)".' \
-    '   If KUBECONFIG is not set in the checkout config, add --kubeconfig with the administrator-provided path.' \
-    '3. Verify with ./maintenance.sh status and ./maintenance.sh list-backups.' >&2
+    'Run ./maintenance.sh setup to set up or align this checkout.' \
+    'If host preparation is missing, setup prints the exact command for your administrator.' \
+    'See docs/host-maintenance.md#administrator-provisioning-and-trust-boundary.' >&2
 }
 
 # One checkout owns one configured namespace. Never select a second target.
 case "${1:-}" in
+  setup) shift; exec bash "$ROOT_DIR/scripts/maintenance_setup.sh" "$@" ;;
+  check-release) shift; exec python3 "$ROOT_DIR/scripts/release_check.py" "$@" ;;
   --instance) printf 'Instance selection is not supported; use this checkout configuration.\n' >&2; exit 2 ;;
   upgrade|plan|render|logs|backup|list-backups|restore)
     [[ "${1:-}" != upgrade || $# -eq 2 ]] || { printf 'Usage: maintenance.sh upgrade PLAN\nNo rollout was started.\n' >&2; exit 2; }
@@ -140,6 +140,8 @@ enabled_write_deployments() {
 usage() {
   cat <<'EOF'
 Usage:
+  ./maintenance.sh check-release
+  ./maintenance.sh setup [--kubeconfig PROTECTED_PATH]
   ./maintenance.sh status
   ./maintenance.sh restart
   ./maintenance.sh plan [--latest-stable]
@@ -151,11 +153,11 @@ Usage:
   ./maintenance.sh restore BACKUP --accept-data-loss
 
 Host maintenance/recovery:
+  check-release: compare this checkout with the latest published GitHub release;
+  print safe update instructions without fetching or updating the checkout.
   First-time setup: see README.md#setting-up-backup-and-restore.
-  The host administrator installs the reviewed provisioner and stages the commit
-  (docs/host-maintenance.md#administrator-provisioning-and-trust-boundary).
-  Then enroll this checkout as its owner: ./provision-host.sh --help.
-  Verify with status and list-backups before starting a backup or restore.
+  Run ./maintenance.sh setup. If administrator preparation is required, setup
+  prints the command. Rerun setup after preparation to enroll and verify.
   Requires existing Kubernetes/Velero, Python with PyYAML, and systemd/sudo.
   backup: cold PVC backup with temporary application downtime; restores replicas.
   restore: safety backup, then destructive replacement of this instance's data.

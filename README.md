@@ -17,8 +17,9 @@ shared volumes, profiles, and tools.
 The repository is template-driven. Deployment-specific configuration, credentials, OAuth state, kubeconfigs, rendered artifacts, and backups must remain outside Git.
 
 **Installer version: 3.0.2** (see [`VERSION`](VERSION) and the
-[release notes](CHANGELOG.md#v302)). This patch changes documentation, not
-installer behavior. The [3.0.0 release](CHANGELOG.md#v300---2026-12-02) removed
+[release notes](CHANGELOG.md#v302)). The default branch also contains
+[unreleased changes](CHANGELOG.md#unreleased), including `maintenance.sh setup`.
+The [3.0.0 release](CHANGELOG.md#v300---2026-12-02) removed
 `maintain.sh`; use `maintenance.sh` instead. There is no compatibility wrapper or
 symlink. Update scripts and automation that invoke the removed name.
 
@@ -26,6 +27,9 @@ Installer versions are separate from application image versions, and updating
 this checkout does not upgrade a running instance. See
 [GitHub Releases](https://github.com/Tuxbull-Open-Source/kube.hermes_setup/releases)
 for published tags.
+Run `./maintenance.sh check-release` to compare this checkout with the latest
+published stable release and get fast-forward instructions when applicable.
+The check never updates the checkout or the installed application.
 Fresh installs use pinned component image defaults, not necessarily the latest
 upstream stable images.
 
@@ -55,6 +59,9 @@ operator-owned through Velero; the installer does not configure or test it.
 See [recovery ownership](docs/operations.md#backup-and-recovery-operator-owned-velero).
 
 ## Quick start
+
+For a new cluster that already has Velero, follow the [fresh install and first
+backup guide](docs/fresh-install.md).
 
 ```bash
 git clone https://github.com/Tuxbull-Open-Source/kube.hermes_setup.git
@@ -101,11 +108,9 @@ git rev-parse HEAD
 Review and record the exact commit before provisioning it. These commands do not
 install host helpers or change cluster resources.
 
-An administrator must first provision the [repository-owned root helpers, source
-snapshot and checkout binding](docs/host-maintenance.md#administrator-provisioning-and-trust-boundary).
+Run [maintenance setup](#setting-up-backup-and-restore) for this checkout first.
 Velero, its storage and credentials are prerequisites; no external project-specific
-recovery script is required. Then run as the ordinary operator with existing sudo
-rights, on that host:
+recovery script is required. After setup succeeds, run as the checkout owner:
 
 ```bash
 ./maintenance.sh status
@@ -160,27 +165,24 @@ for additive allows. See [isolation limits](docs/host-maintenance.md#qualificati
 ### Setting up backup and restore
 
 Installing Hermes or pulling this repository does **not** enable host backup and
-restore. The setup has two parts:
+restore. Select an available, writable `HERMES_VELERO_STORAGE_LOCATION` in the
+checkout configuration. Then, as the checkout owner, run:
 
-1. **Host administrator:** Install the reviewed v3 provisioner once on the host
-   and stage the exact commit you intend to use. Follow the [administrator setup
-   commands](docs/host-maintenance.md#administrator-provisioning-and-trust-boundary).
-   You need working Velero with an explicitly chosen writable storage location and
-   an existing protected kubeconfig for the maintenance helper.
-2. **Checkout owner:** Set `HERMES_VELERO_STORAGE_LOCATION` in this checkout's
-   configuration. Then enroll the checkout and verify the binding:
+```bash
+./maintenance.sh setup --kubeconfig /protected/existing/kubeconfig
+```
 
-   ```bash
-   ./provision-host.sh --revision "$(git rev-parse HEAD)" --kubeconfig /protected/existing/kubeconfig
-   ./maintenance.sh status
-   ./maintenance.sh list-backups
-   ```
+Use the administrator-provided path, or omit `--kubeconfig` if the checkout
+configuration already sets it. If host preparation is missing, give the
+**printed command** to your administrator. They review the commit and command,
+then run it on the maintenance host. Rerun the same `setup` command afterward:
+it enrolls this checkout and verifies `status` and `list-backups`. Confirm both
+report the intended namespace. Setup does not start a backup or restart Pods.
 
-   Replace the example kubeconfig path with the administrator-provided path, or
-   omit `--kubeconfig` if it is already set in the checkout configuration. Confirm
-   both commands report the intended namespace. If `status` says **Workload
-   status only**, it is showing Kubernetes workload information, not confirming
-   maintenance readiness. A Git pull alone does not update an existing binding.
+If `status` says **Workload status only**, it has not verified host maintenance.
+After updating the checkout, rerun setup to align the binding; Git alone does not
+do that. See the [complete fresh install guide](docs/fresh-install.md) and
+[administrator trust boundary](docs/host-maintenance.md#administrator-provisioning-and-trust-boundary).
 
 **Recovery warning:** upgrade uses a fresh eligible operator-owned Velero cold
 backup. There is no automatic rollback, data rewind, or blind retry after failure.

@@ -42,6 +42,12 @@ the workload rollout so the persistent volumes are prepared first. Use
 
 ## `provision-host.sh`: enroll a checkout for host maintenance
 
+Operators normally start with `./maintenance.sh setup`. It shows the target
+namespace, prints an administrator command when host preparation is missing,
+and calls the enrollment launcher below once the host is ready. It verifies
+`status` and `list-backups` without starting a backup. See the
+[fresh install walkthrough](fresh-install.md).
+
 An administrator first installs the reviewed provisioner and stages the reviewed
 source archive. The operator then runs the launcher from the intended checkout.
 
