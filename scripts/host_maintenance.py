@@ -22,7 +22,7 @@ import stat as filemode
 import uuid
 import yaml
 
-SELF = '/usr/local/libexec/hermes-maintenance-v2.py'
+SELF = '/usr/local/libexec/hermes-maintenance-v3.py'
 CONFIG = Path('/etc/hermes-maintenance')
 STATE = Path('/srv/backup/hermes-maintenance')
 SAFE_ENV = {'PATH': '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin', 'HOME': '/root', 'LANG': 'C.UTF-8', 'PYTHONDONTWRITEBYTECODE': '1'}
@@ -135,8 +135,17 @@ def binding_id(checkout):
 
 
 def profile(checkout):
+    binding = CONFIG / (binding_id(checkout) + '.json')
+    try:
+        raw = trusted(binding).read_bytes()
+    except FileNotFoundError:
+        raise Error('This checkout is not enrolled for host maintenance; have an administrator stage the reviewed revision, then run ./provision-host.sh') from None
+    try:
+        p = json.loads(raw)
+    except (UnicodeError, ValueError):
+        raise Error('Protected checkout binding is not valid JSON; inspect host enrollment') from None
+    require(isinstance(p, dict), 'Protected checkout binding is not a JSON object; inspect host enrollment')
     path, values = source_config(checkout)
-    p = json.loads(trusted(CONFIG / (binding_id(checkout) + '.json')).read_text())
     require(p['checkout'] == str(checkout) and p['config_path'] == str(path), 'Protected binding belongs to another checkout/configuration')
     require(p.get('binding_version') == 2 and 'recovery_backend' not in p,
             'Legacy external recovery binding; re-enroll this checkout with repository-owned recovery')
@@ -236,8 +245,11 @@ def prepare(p, name, latest):
     recovery_backend(p).preflight(p['namespace'])
     before = snapshot(p)
     secret_names = before['secrets'][p['namespace']]
+    values = envfile(p['env_file'])
+    require(values.get('HERMES_BOOTSTRAP_MODE') == 'disabled', 'Upgrade requires explicit disabled bootstrap; manage profile changes separately')
+    require(not values.get('HERMES_ADDON_REQUIREMENTS'), 'Upgrade must not replace addon packages')
     required = {'hermes-api-server', 'hermes-browser-token', 'hermes-browser-cdp'}
-    if envfile(p['env_file'])['HERMES_AUTH_MODE'] == 'local-password':
+    if values['HERMES_AUTH_MODE'] == 'local-password':
         required.add('hermes-dashboard-auth')
     require(required <= secret_names.keys(), 'Missing existing credentials; upgrade must not generate keys')
     # Retained archives are covered by the same drift/preservation contract as
@@ -245,9 +257,6 @@ def prepare(p, name, latest):
     STATE.mkdir(mode=0o700, exist_ok=True)
     folder = STATE / (name + '-' + uuid.uuid4().hex[:12])
     folder.mkdir(mode=0o700)
-    values = envfile(p['env_file'])
-    require(values.get('HERMES_BOOTSTRAP_MODE') == 'disabled', 'Upgrade requires explicit disabled bootstrap; manage profile changes separately')
-    require(not values.get('HERMES_ADDON_REQUIREMENTS'), 'Upgrade must not replace addon packages')
     values['HERMES_MAINTENANCE_UPGRADE'] = 'true'
     resolver = module(Path(p['source']) / 'scripts/stable_images.py', 'stable_images')
     targets = resolver.resolve() if latest else resolver.verify_selected(values)
@@ -442,7 +451,16 @@ def require_worker_unit(unit):
             'Worker requires its independent systemd service')
 
 
+def require_restore_pins(p):
+    values = envfile(p['env_file'])
+    require(all(re.fullmatch(r'[^\s@]+:v?\d+\.\d+\.\d+@sha256:[a-f0-9]{64}', values.get(key, ''))
+                for key in ('HERMES_AGENT_IMAGE', 'HERMES_WEBUI_IMAGE', 'HERMES_BROWSER_IMAGE')),
+            'Restore requires reviewed image pins (version and digest); reconcile configuration before restore')
+
+
 def launch_recovery(p, instance, operation, backup_name=None):
+    if operation == 'restore':
+        require_restore_pins(p)
     backend = recovery_backend(p)
     backend.preflight(p['namespace'])
     if operation == 'restore':
@@ -483,6 +501,8 @@ def recovery_worker(p, folder, plan):
             recovery_guard(p, plan)
             operation = plan['operation']
             require(operation in ['backup', 'restore'], 'Invalid recovery operation')
+            if operation == 'restore':
+                require_restore_pins(p)
             with open(trusted('/CHANGES.md'), 'a') as audit:
                 audit.write(dt.datetime.now(dt.timezone.utc).strftime('%Y%m%d;%H%M%S;') +
                             'HERMES_MAINTENANCE;' + operation + ';see phase log;START;' + str(folder) + '\n')
@@ -536,8 +556,11 @@ def recovery_worker(p, folder, plan):
 @contextlib.contextmanager
 def shared_provision_lock():
     """Never create host state during status/list/help; enrollment creates this lock."""
-    path = trusted(CONFIG / 'provision.lock')
-    with path.open('rb') as lock:
+    try:
+        stream = trusted(CONFIG / 'provision.lock').open('rb')
+    except FileNotFoundError:
+        raise Error('Host maintenance provisioning lock is missing; inspect administrator provisioning') from None
+    with stream as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
         except BlockingIOError:

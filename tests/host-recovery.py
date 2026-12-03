@@ -40,7 +40,7 @@ class Coordinator(unittest.TestCase):
 
     def test_readonly_lock_does_not_bootstrap_host_state(self):
         with patch.object(h, 'CONFIG', self.root), patch.object(h, 'trusted', side_effect=Path):
-            with self.assertRaises(FileNotFoundError):
+            with self.assertRaisesRegex(h.Error, 'provisioning lock is missing'):
                 with h.shared_provision_lock():
                     pass
         self.assertEqual(list(self.root.iterdir()), [])
@@ -75,6 +75,16 @@ class Coordinator(unittest.TestCase):
                 h.prepare({'namespace': 'fixture'}, 'checkout-fixture', True)
             snapshot.assert_not_called()
             self.assertFalse((self.root / 'state').exists())
+
+    def test_restore_with_tag_only_config_stops_before_launch(self):
+        path = self.root / 'protected.env'
+        path.write_text('HERMES_AGENT_IMAGE=example.invalid/agent:1.2.3\n')
+        with patch.object(h, 'recovery_backend') as backend, patch.object(h, 'run') as command:
+            with self.assertRaisesRegex(h.Error, 'Restore requires reviewed image pins'):
+                h.launch_recovery({'namespace': 'fixture', 'env_file': str(path)},
+                                  'checkout-fixture', 'restore', 'example-backup')
+            backend.assert_not_called()
+            command.assert_not_called()
 
     def test_progress_uses_flat_argv_and_only_public_fields(self):
         (self.root / 'replicas.json').write_text(json.dumps({'namespace': 'fixture',

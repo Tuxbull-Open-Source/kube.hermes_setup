@@ -39,7 +39,8 @@ def archive(extra=None, commit=COMMIT):
                       pax_headers={'comment': commit}) as tar:
         for name in p.REQUIRED:
             member = tarfile.TarInfo(name)
-            data = b'# synthetic test fixture only\n'
+            data = ((ROOT / name).read_bytes() if name == 'scripts/provision_host.py'
+                    else b'# synthetic test fixture only\n')
             member.size = len(data)
             member.mode = 0o755
             tar.addfile(member, io.BytesIO(data))
@@ -55,8 +56,8 @@ class PureTests(unittest.TestCase):
         output = io.StringIO()
         with patch.object(p, 'enroll') as enroll, patch.object(p, 'stage') as stage, contextlib.redirect_stdout(output):
             self.assertEqual(p.main(['--protocol-version']), 0)
-        self.assertEqual(output.getvalue().strip(), 'hermes-enrollment-v2-isolated-helper')
-        self.assertEqual(p.HELPER.name, 'hermes-maintenance-v2.py')
+        self.assertEqual(output.getvalue().strip(), 'hermes-enrollment-v3-regular-install')
+        self.assertEqual(p.HELPER.name, 'hermes-maintenance-v3.py')
         enroll.assert_not_called(); stage.assert_not_called()
 
     def test_revision_rejects_unpinned_or_injected(self):
@@ -71,12 +72,20 @@ class PureTests(unittest.TestCase):
             with self.assertRaises(p.Error):
                 p.parse_env(text)
 
+    def test_regular_install_can_enroll_without_rewriting_install_settings(self):
+        values = {**env_values(), 'HERMES_BOOTSTRAP_MODE': 'missing',
+                  'HERMES_ADDON_REQUIREMENTS': 'requirements.txt',
+                  'HERMES_AGENT_IMAGE': 'registry.example.com/image:1.2.3',
+                  'HERMES_WEBUI_IMAGE': 'registry.example.com/webui:4.5.6',
+                  'HERMES_BROWSER_IMAGE': 'registry.example.com/browser:7.8.9'}
+        expected = values.copy()
+        self.assertEqual(p.settings(values)['storage_location'], 'default')
+        self.assertEqual(values, expected)
+
     def test_settings_contract(self):
         self.assertEqual(p.settings(env_values()), {'namespace': 'velero', 'storage_location': 'default', 'ttl': '720h'})
         for key, value in [('HERMES_NAMESPACE', ''), ('HERMES_NAMESPACE', 'bad-'),
-                           ('HERMES_AUTH_MODE', ''), ('HERMES_BOOTSTRAP_MODE', 'missing'),
-                           ('HERMES_ADDON_REQUIREMENTS', 'requirements.txt'),
-                           ('HERMES_AGENT_IMAGE', 'image:latest'),
+                           ('HERMES_AUTH_MODE', ''),
                            ('HERMES_VELERO_NAMESPACE', 'bad/namespace'),
                            ('HERMES_VELERO_STORAGE_LOCATION', ''),
                            ('HERMES_VELERO_BACKUP_TTL', '0h')]:
@@ -144,8 +153,8 @@ class FixtureTests(unittest.TestCase):
         self.root.chmod(0o700)
         for constant, relative in [('SOURCES', 'sources'), ('CONFIG', 'config'),
                                    ('STATE', 'backup'), ('RECOVERY', 'backup/recovery'),
-                                   ('PROVISION', 'libexec/hermes-provision-host.py'),
-                                   ('HELPER', 'libexec/hermes-maintenance-v2.py'), ('AUDIT', 'CHANGES.md')]:
+                                   ('PROVISION', 'libexec/hermes-provision-host-v3.py'),
+                                   ('HELPER', 'libexec/hermes-maintenance-v3.py'), ('AUDIT', 'CHANGES.md')]:
             obj = patch.object(p, constant, self.root / relative); obj.start(); self.addCleanup(obj.stop)
         # Privilege boundary mocked to this test-owned fixture. Never install to
         # actual privileged paths, even when a test runner happens to be root.
@@ -216,10 +225,18 @@ class FixtureTests(unittest.TestCase):
 
     def test_enroll_backup_preservation_and_binding_v2(self):
         self.stage()
+        regular = {**env_values(), 'HERMES_BOOTSTRAP_MODE': 'missing',
+                   'HERMES_ADDON_REQUIREMENTS': 'requirements.txt'}
+        for key in ('HERMES_AGENT_IMAGE', 'HERMES_WEBUI_IMAGE', 'HERMES_BROWSER_IMAGE'):
+            regular[key] = regular[key].split('@', 1)[0]
+        self.env.write_bytes(env_bytes(regular))
+        original_env = self.env.read_bytes()
         unrelated = p.CONFIG / 'unrelated-legacy.json'; unrelated.write_text('{"legacy":true}')
         p.HELPER.parent.mkdir(); p.HELPER.write_bytes(b'old helper')
-        legacy = p.HELPER.with_name('hermes-maintenance.py')
+        legacy = p.HELPER.with_name('hermes-maintenance-v2.py')
         legacy.write_bytes(b'legacy controller must remain unchanged')
+        previous_provisioner = p.PROVISION.with_name('hermes-provision-host.py')
+        previous_provisioner.write_bytes(b'previous provisioner must remain unchanged')
         legacy.chmod(0o755)
         legacy_stat = legacy.stat()
         with patch.object(p, 'kube', side_effect=self.inventory):
@@ -233,9 +250,11 @@ class FixtureTests(unittest.TestCase):
             p.enroll(self.checkout, COMMIT, str(self.credential))
         backups = list(p.STATE.glob('enrollment-*'))
         self.assertEqual(len(backups), 1)  # Identical reenrollment is a no-change pass.
-        self.assertTrue(any((x / '0-hermes-maintenance-v2.py').read_bytes() == b'old helper' for x in backups))
+        self.assertTrue(any((x / '0-hermes-maintenance-v3.py').read_bytes() == b'old helper' for x in backups))
         self.assertEqual(unrelated.read_text(), '{"legacy":true}')
         self.assertEqual(legacy.read_bytes(), b'legacy controller must remain unchanged')
+        self.assertEqual(previous_provisioner.read_bytes(), b'previous provisioner must remain unchanged')
+        self.assertEqual(self.env.read_bytes(), original_env)
         self.assertEqual((legacy.stat().st_ino, legacy.stat().st_mtime_ns, legacy.stat().st_mode),
                          (legacy_stat.st_ino, legacy_stat.st_mtime_ns, legacy_stat.st_mode))
         self.assertEqual(stat.S_IMODE(p.RECOVERY.stat().st_mode), 0o700)

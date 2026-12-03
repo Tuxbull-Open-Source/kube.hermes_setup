@@ -8,17 +8,14 @@ without a wrapper or symlink; update callers to `maintenance.sh`.
 There is no configurable external Python recovery backend. Root-protected installed
 copies are built from an explicitly reviewed commit, not maintained separately.
 
-Version-2 launchers and workers use
-`/usr/local/libexec/hermes-maintenance-v2.py`. Provisioning does not overwrite the
-legacy `/usr/local/libexec/hermes-maintenance.py`: existing version-1 checkouts,
-bindings and independent recovery backends retain their original entrypoint.
+Current launchers and workers use `/usr/local/libexec/hermes-maintenance-v3.py`.
+Provisioning does not overwrite the previous `hermes-maintenance-v2.py` or
+`hermes-maintenance.py` executables, or the previous provisioner.
 Only the explicitly enrolled checkout is migrated. This side-by-side arrangement
 prevents a new controller's schema guard from disabling unrelated legacy controls.
 The launcher checks the installed provisioner's read-only `--protocol-version`
-capability before enrollment. An older provisioner must first be replaced by an
-administrator from the reviewed archive: letting it enroll once to update itself
-would still use its old helper destination for that first transaction. An unknown
-protocol fails before enrollment rather than silently replacing the legacy helper.
+capability before enrollment. An administrator installs the matching provisioner
+side by side from the reviewed archive. An unknown protocol fails before enrollment.
 
 ## Prerequisites and boundaries
 
@@ -52,16 +49,19 @@ existing private configuration must include:
 ```dotenv
 HERMES_NAMESPACE=assistant
 HERMES_AUTH_MODE=external-oidc
-HERMES_BOOTSTRAP_MODE=disabled
-HERMES_ADDON_REQUIREMENTS=
+
 HERMES_VELERO_NAMESPACE=velero
 HERMES_VELERO_STORAGE_LOCATION=YOUR_EXISTING_BACKUP_STORAGE_LOCATION
 HERMES_VELERO_BACKUP_TTL=720h
 KUBECONFIG=/protected/existing/kubeconfig
 ```
 
-Use the real reviewed authentication settings, all three exact image tags plus
-SHA256 digests, component choices, PVC sizes, resources and runtime UID/GID. The
+Keep the regular installation's bootstrap, addon and image settings when enrolling.
+Upgrade planning still requires disabled bootstrap and empty addon requirements,
+and resolves or verifies immutable target images. Restore requires reviewed version
+tags plus SHA256 digests before launch. A cold backup does not replay the installer,
+but it stops and resumes workloads: tag-only references can pull different bytes
+on resume and do not provide an exact-image rollback. The
 example is not a complete install configuration. The kubeconfig must already be
 a regular root-owned file beneath protected parents. Provisioning records its
 location; it never opens, prints, hashes or copies its contents.
@@ -89,13 +89,13 @@ not hidden in an automatic download or a sudo of the checkout launcher.
    reviews provenance/content and copies the archive to a root-only staging path.
 2. For first bootstrap only, independently review the repository's
    `scripts/provision_host.py` and install that exact file as the regular root-owned
-   executable `/usr/local/libexec/hermes-provision-host.py`. Protect every parent.
+   executable `/usr/local/libexec/hermes-provision-host-v3.py`. Protect every parent.
    Check space, back up a replaced helper under `/srv/backup`, and audit this
    initial installation in `/CHANGES.md`. Do not execute checkout Python as root.
 3. Stage the reviewed archive with the **installed repository provisioner**:
 
    ```bash
-   sudo /usr/local/libexec/hermes-provision-host.py \
+   sudo /usr/local/libexec/hermes-provision-host-v3.py \
      --stage-archive /root/reviewed/source.tar \
      --archive-sha256 REVIEWED_ARCHIVE_SHA256 \
      --revision FULL_REVIEWED_COMMIT
@@ -117,7 +117,7 @@ not hidden in an automatic download or a sudo of the checkout launcher.
 
 Enrollment queries cluster/namespace/PVC identities read-only. It creates a
 version-2 protected binding and env snapshot under `/etc/hermes-maintenance`,
-installs both repository helpers, and creates private recovery state. It backs
+installs the current repository helpers, and creates private recovery state. It backs
 up replaced control files, checks the ten-percent disk reserve, audits changes,
 verifies readback, preserves unrelated bindings and refuses active operations.
 It never changes application resources or sudoers. Reenrollment cannot silently
@@ -129,7 +129,7 @@ disable bytecode writes so reviewed source receipts remain valid. The installed
 maintenance helper must match its enrolled source exactly.
 
 For subsequent source updates, stage a newly reviewed commit and reenroll the
-checkouts. Enrollment updates the provisioner itself from that same snapshot.
+intended checkout. The installed provisioner must match the staged copy.
 Do not hand-edit installed helpers or execute an old prepared plan after changing
 code/configuration. Legacy external-backend bindings are preserved as data but
 rejected by the new workflow until reenrolled; old independent recovery entrypoints

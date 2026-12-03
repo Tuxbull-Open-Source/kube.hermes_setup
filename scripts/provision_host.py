@@ -7,7 +7,7 @@ Bootstrap is deliberately administrator-reviewed, not sudo of this checkout:
 2. An administrator copies source.tar into a root-only staging directory, verifies
    its provenance/commit and reviews its contents independently. Review THIS module
    separately, install it as a regular root-owned 0755 file at
-   /usr/local/libexec/hermes-provision-host.py (all parents protected). Before
+   /usr/local/libexec/hermes-provision-host-v3.py (all parents protected). Before
    replacement, archive the old helper under /srv/backup and audit /CHANGES.md.
    Never sudo python from the checkout or trust an operator-supplied digest alone.
 3. From that protected staging directory, the administrator invokes the installed
@@ -40,8 +40,8 @@ import tarfile
 import tempfile
 import uuid
 
-PROVISION = Path('/usr/local/libexec/hermes-provision-host.py')
-HELPER = Path('/usr/local/libexec/hermes-maintenance-v2.py')
+PROVISION = Path('/usr/local/libexec/hermes-provision-host-v3.py')
+HELPER = Path('/usr/local/libexec/hermes-maintenance-v3.py')
 SOURCES = Path('/usr/local/lib/hermes-maintenance')
 CONFIG = Path('/etc/hermes-maintenance')
 STATE = Path('/srv/backup/hermes-maintenance')
@@ -296,11 +296,7 @@ def settings(values):
     require(bool(re.fullmatch(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?', values.get('HERMES_NAMESPACE', ''))),
             'Explicit configured namespace required')
     require(values.get('HERMES_AUTH_MODE') in ('local-password', 'external-oidc'), 'Explicit configured auth mode required')
-    require(values.get('HERMES_BOOTSTRAP_MODE') == 'disabled', 'Maintenance requires explicitly disabled bootstrap')
-    require(not values.get('HERMES_ADDON_REQUIREMENTS'), 'Maintenance requires empty addon requirements')
-    for key in ('HERMES_AGENT_IMAGE', 'HERMES_WEBUI_IMAGE', 'HERMES_BROWSER_IMAGE'):
-        require(bool(re.fullmatch(r'[^\s@]+:v?\d+\.\d+\.\d+@sha256:[a-f0-9]{64}', values.get(key, ''))),
-                'All three images require exact semantic version tags and SHA256 digests')
+
     velero_namespace = values.get('HERMES_VELERO_NAMESPACE', 'velero')
     require(bool(re.fullmatch(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?', velero_namespace)) and
             velero_namespace != values['HERMES_NAMESPACE'], 'Valid separate Velero namespace required')
@@ -349,6 +345,8 @@ def enroll(checkout, commit, kubeconfig=None):
     name, binding, data = make_binding(checkout, commit, kubeconfig)
     helper_data = trusted(Path(binding['source']) / 'scripts/host_maintenance.py', regular=True).read_bytes()
     provision_data = trusted(Path(binding['source']) / 'scripts/provision_host.py', regular=True).read_bytes()
+    require(provision_data == Path(__file__).read_bytes(),
+            'Reviewed source provisioner differs from the installed provisioner; use the matching administrator-reviewed version')
     targets = [HELPER, CONFIG / (name + '.json'), CONFIG / (name + '.env'), PROVISION]
     needed = len(helper_data) + len(provision_data) + len(data) + 1024 * 1024
     for path in targets:
@@ -400,7 +398,7 @@ def main(argv=None):
     # Read-only capability probe must precede revision parsing and host writes.
     actual = sys.argv[1:] if argv is None else argv
     if actual == ['--protocol-version']:
-        print('hermes-enrollment-v2-isolated-helper')
+        print('hermes-enrollment-v3-regular-install')
         return 0
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--revision', required=True)
