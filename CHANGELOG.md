@@ -4,9 +4,24 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
-- Point operator guidance at the published 3.0.0 release and distinguish direct
-  lab reinstalls from enrolled host upgrades. Refresh bootstrap examples and
-  maintainer verification commands without changing installer behavior.
+## [v3.0.1]
+
+Documentation-only patch. Updating the checkout does not require reinstalling
+workloads or reenrolling an existing host merely for these documentation changes.
+No installer behavior, image pins, manifests, or configuration defaults changed.
+
+### Documentation
+
+- Point operator guidance at published release sources and distinguish a direct
+  lab reinstall from an enrolled host upgrade, including configuration selection
+  and bootstrap replay.
+- Correct bootstrap profile, Ansible, addon, and authentication guidance without
+  changing example configuration values.
+- Replace retired validation instructions and use a filename-only scan of staged
+  files. Label historical release and QA records while preserving their evidence
+  and existing links.
+
+[Pull request #134](https://github.com/Tuxbull-Open-Source/kube.hermes_setup/pull/134)
 
 ## [v3.0.0] - 2026-12-02
 

@@ -13,14 +13,16 @@ Lab-oriented Kubernetes/K3s installer for a [Hermes Agent](https://github.com/no
 
 The repository is template-driven. Deployment-specific configuration, credentials, OAuth state, kubeconfigs, rendered artifacts, and backups must remain outside Git.
 
-**Installer version: 3.0.0** (see [`VERSION`](VERSION) and the
-[release notes](CHANGELOG.md#v300---2026-12-02)). The major version marks removal
-of a public CLI entrypoint: `maintain.sh` is removed; use `maintenance.sh` instead.
-There is no compatibility wrapper or symlink. Update scripts and automation that
-invoke the removed name. Installer versions
-are separate from application image versions, and updating this checkout does not
-upgrade a running instance. The published installer source is tagged
-[`v3.0.0`](https://github.com/Tuxbull-Open-Source/kube.hermes_setup/releases/tag/v3.0.0).
+**Installer version: 3.0.1** (see [`VERSION`](VERSION) and the
+[release notes](CHANGELOG.md#v301)). This patch changes documentation, not
+installer behavior. The [3.0.0 release](CHANGELOG.md#v300---2026-12-02) removed
+`maintain.sh`; use `maintenance.sh` instead. There is no compatibility wrapper or
+symlink. Update scripts and automation that invoke the removed name.
+
+Installer versions are separate from application image versions, and updating
+this checkout does not upgrade a running instance. See
+[GitHub Releases](https://github.com/Tuxbull-Open-Source/kube.hermes_setup/releases)
+for published tags.
 Fresh installs use pinned component image defaults, not necessarily the latest
 upstream stable images.
 
@@ -76,8 +78,8 @@ and contains the full implementation. Bare `upgrade` refuses to act instead of
 merely restarting images. `provision-host.sh` remains a separate enrollment
 entrypoint; the privileged helper boundary is unchanged.
 
-To inspect the published installer source, use a separate checkout in an unused
-directory:
+To inspect the published 3.0.0 migration baseline, use a separate checkout in an
+unused directory:
 
 ```bash
 git clone --branch v3.0.0 --single-branch \
