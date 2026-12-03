@@ -2,6 +2,7 @@
 
 These diagrams show the main paths through `maintenance.sh`. For prerequisites,
 commands, and failure handling, see the [host maintenance guide](host-maintenance.md).
+For initial setup and diagnostics, see the [installer script flowcharts](installer-flowcharts.md).
 
 **Started is not completed.** `backup`, `upgrade`, and `restore` launch background
 jobs on the host. Use `./maintenance.sh logs ID` with the ID returned by the command

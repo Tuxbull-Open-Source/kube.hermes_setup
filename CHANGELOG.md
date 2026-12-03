@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file.
 
 - Add [maintenance flowcharts](docs/maintenance-flowcharts.md) for command
   selection, upgrade, backup, and restore. Link them from the README.
+- Add [installer script flowcharts](docs/installer-flowcharts.md) for configuration,
+  installation, host enrollment, and diagnostics.
 
 ## [v3.0.1]
 
