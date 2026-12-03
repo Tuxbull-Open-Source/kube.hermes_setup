@@ -4,6 +4,9 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- Add [maintenance flowcharts](docs/maintenance-flowcharts.md) for command
+  selection, upgrade, backup, and restore. Link them from the README.
+
 ## [v3.0.1]
 
 Documentation-only patch. Updating the checkout does not require reinstalling
