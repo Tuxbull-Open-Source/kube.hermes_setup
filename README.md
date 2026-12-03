@@ -11,6 +11,9 @@ Lab-oriented Kubernetes/K3s installer for a [Hermes Agent](https://github.com/no
 - **Hermes WebUI** — optional browser chat interface
 - **Browserless Chromium** — optional internal browser/CDP backend
 
+See [components at a glance](docs/components.md) for a diagram of the services,
+shared volumes, profiles, and tools.
+
 The repository is template-driven. Deployment-specific configuration, credentials, OAuth state, kubeconfigs, rendered artifacts, and backups must remain outside Git.
 
 **Installer version: 3.0.1** (see [`VERSION`](VERSION) and the
@@ -211,6 +214,7 @@ intentional recovery restores the whole instance and discards subsequent writes.
 
 | Guide | Purpose |
 |---|---|
+| [`docs/components.md`](docs/components.md) | Architecture diagram and quick reference for services, storage, and tooling |
 | [`docs/host-maintenance.md`](docs/host-maintenance.md) | Explicit instance enrollment, sealed stable-image plans, privileged host service, logs and recovery boundaries |
 | [`docs/installer-flowcharts.md`](docs/installer-flowcharts.md) | Step-by-step diagrams for configuration, installation, host enrollment, and diagnostics |
 | [`docs/maintenance-flowcharts.md`](docs/maintenance-flowcharts.md) | Step-by-step diagrams for maintenance commands, upgrade, backup, and restore |

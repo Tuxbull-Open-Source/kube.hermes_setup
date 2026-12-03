@@ -9,6 +9,9 @@ All notable changes to this project are documented in this file.
 - Add [installer script flowcharts](docs/installer-flowcharts.md) for configuration,
   installation, host enrollment, and diagnostics.
 
+- Add a [component overview](docs/components.md) covering services, storage,
+  profiles, and tooling.
+
 ## [v3.0.1]
 
 Documentation-only patch. Updating the checkout does not require reinstalling
