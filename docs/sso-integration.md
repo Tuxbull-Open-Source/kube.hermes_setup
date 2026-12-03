@@ -152,7 +152,7 @@ by these source-checked instructions.
 
 ## Consumer references
 
-- [Dashboard OIDC configuration and ownership warning](https://hermes-agent.nousresearch.com/docs/user-guide/features/web-dashboard/#self-hosted-oidc-provider).
+- [Dashboard OIDC configuration and ownership warning](https://hermes-agent.nousresearch.com/docs/user-guide/features/web-dashboard#self-hosted-oidc-provider).
 - [WebUI ID-token allow-list and PKCE implementation](https://github.com/nesquena/hermes-webui/blob/eccc701b9acc73559d76a1baafc6142fd69d9dd6/api/auth_oidc.py).
 - [Authelia claims placement and compatibility](https://www.authelia.com/integration/openid-connect/openid-connect-1.0-claims/).
 

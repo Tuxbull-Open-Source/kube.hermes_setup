@@ -170,7 +170,7 @@ no teardown or production rollout is implied by this release test.
 
 - [Velero restore reference](https://velero.io/docs/v1.18/restore-reference/)
 - [Velero resource filtering](https://velero.io/docs/v1.18/resource-filtering/)
-- [Matching restore implementation](https://github.com/vmware-tanzu/velero/blob/v1.18.0/pkg/restore/restore.go)
+- [Matching restore implementation](https://github.com/velero-io/velero/blob/v1.18.0/pkg/restore/restore.go)
 - [Agent release](https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.3)
 - [WebUI release](https://github.com/nesquena/hermes-webui/releases/tag/v0.52.732)
 - [Browserless release](https://github.com/browserless/browserless/releases/tag/v2.64.3)

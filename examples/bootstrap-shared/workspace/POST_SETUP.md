@@ -7,7 +7,7 @@ Short, copy/paste-oriented recipes for useful configuration after a fresh Hermes
 Available bootstrap examples:
 
 ```text
-https://github.com/Bitbull-Ideas/kube.hermes_setup/tree/main/examples/bootstrap-shared/skills
+https://github.com/Tuxbull-Open-Source/kube.hermes_setup/tree/main/examples/bootstrap-shared/skills
 ```
 
 Select a bootstrap profile; its `skills.txt` installs only the required skills from this canonical shared directory. Current shared skills include:
