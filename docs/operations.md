@@ -80,10 +80,10 @@ Use the exact plan ID returned by preparation. Bare `upgrade` no longer aliases
 `restart`; it refuses to guess an instance. `maintenance.sh` is the single
 maintenance implementation. Starting with 3.0.0, the
 former `maintain.sh` entrypoint is removed: update automation to `maintenance.sh`.
-There is no compatibility wrapper or symlink. Source updates still require the
-reviewed staging and explicit `provision-host.sh --revision` enrollment described
-in the [administrator guide](host-maintenance.md#administrator-provisioning-and-trust-boundary);
-pulling source alone does not refresh the protected binding.
+There is no compatibility wrapper or symlink. After a source update, run
+`./maintenance.sh setup` to align the protected checkout binding. Setup prints
+the administrator command if the reviewed revision is not staged; pulling
+source alone does not refresh the binding. See the [administrator guide](host-maintenance.md#administrator-provisioning-and-trust-boundary).
 
 ## Backup and recovery (operator-owned Velero)
 

@@ -79,6 +79,20 @@ make arbitrary secrets pasted into a source file safe. Never force-add private d
 
 ## Administrator provisioning and trust boundary
 
+Run `./maintenance.sh setup [--kubeconfig PROTECTED_PATH]` from the target checkout
+as its owner. Setup shows the configured namespace and exact revision. If host
+preparation is missing, it prints a command for the administrator to review and
+run on the maintenance host; setup does not run that command on its own. The
+administrator command independently fetches the exact commit from canonical
+upstream `main`, uses root-only staging and will not replace a different installed
+v3 provisioner. Review the commit and the printed command before approving root
+execution. For an offline installation or a different approved source, use the
+manual procedure below.
+
+After host preparation succeeds, rerun setup to enroll or refresh the binding
+and run `status` and `list-backups`. It does not launch a backup, restore, or
+rollout. See [the fresh-install walkthrough](fresh-install.md) for the full order.
+
 A privileged process must not import or execute operator-writable checkout code.
 The initial trust decision is therefore explicit and administrator-owned; it is
 not hidden in an automatic download or a sudo of the checkout launcher.

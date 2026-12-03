@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- Add `maintenance.sh setup` to enroll or refresh a checkout and verify read-only
+  maintenance. If administrator preparation is missing, print a command for the
+  exact revision. Add a step-by-step guide from a fresh Velero cluster to the
+  first verified backup.
+- Add `maintenance.sh check-release` to compare the checkout with GitHub's latest
+  published stable release and show safe fast-forward upgrade commands.
+
 - Explain how to enable backup and restore in the README, maintenance help, and
   missing-helper diagnostics. Label fallback status as workload-only.
 

@@ -56,6 +56,26 @@ class MaintenanceContract(unittest.TestCase):
             self.assertIn(f"./maintenance.sh {command}", result.stdout)
         self.assertFalse(self.calls.exists())
 
+    def test_release_check_is_readonly_and_update_hint_is_fast_forward_only(self):
+        import importlib.util
+        from unittest.mock import patch
+        spec = importlib.util.spec_from_file_location('release_check', ROOT / 'scripts/release_check.py')
+        release = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(release)
+        latest = 'a' * 40
+        with patch.object(release, 'git', side_effect=['b' * 40, 'main', True]) as git:
+            lines = release.report('v3.0.2', latest)
+        text = '\n'.join(lines)
+        self.assertIn('git fetch --no-tags', text)
+        self.assertIn('refs/tags/v3.0.2', text)
+        self.assertIn('git merge --ff-only FETCH_HEAD', text)
+        self.assertNotIn('git reset', text)
+        self.assertTrue(all(call.args[0] != 'fetch' for call in git.call_args_list))
+        with patch.object(release, 'git', return_value=latest):
+            self.assertIn('matches', '\n'.join(release.report('v3.0.2', latest)))
+        with patch.object(release, 'git', side_effect=['b' * 40, 'main', False, True]):
+            self.assertIn('Do not downgrade', '\n'.join(release.report('v3.0.2', latest)))
+
     def test_missing_host_helper_explains_how_to_enable_backup_and_restore(self):
         launcher = self.directory / 'maintenance.sh'
         source = (ROOT / 'maintenance.sh').read_text()
@@ -68,7 +88,7 @@ class MaintenanceContract(unittest.TestCase):
                 self.assertEqual(result.returncode, 2)
                 self.assertIn('Host maintenance helper is not installed', result.stderr)
                 self.assertIn('docs/host-maintenance.md#administrator-provisioning-and-trust-boundary', result.stderr)
-                self.assertIn('./provision-host.sh', result.stderr)
+                self.assertIn('./maintenance.sh setup', result.stderr)
                 self.assertIn('No rollout was started', result.stderr)
         self.assertFalse(self.calls.exists())
 
@@ -109,6 +129,69 @@ class MaintenanceContract(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(self.calls.read_text().splitlines(),
                                  [str(helper), '--checkout', str(self.directory), *args])
+
+    def test_setup_gives_admin_handoff_or_enrolls_and_verifies(self):
+        fixture = self.directory / 'checkout'
+        fixture.mkdir()
+        scripts = fixture / 'scripts'
+        scripts.mkdir()
+        helper = self.directory / 'host-helper'
+        sudo = self.directory / 'sudo'
+        launcher = fixture / 'maintenance.sh'
+        launcher.write_text((ROOT / 'maintenance.sh').read_text()
+                            .replace('/usr/local/libexec/hermes-maintenance-v3.py', str(helper))
+                            .replace('/usr/bin/sudo', str(sudo)))
+        launcher.chmod(0o700)
+        setup = ROOT / 'scripts/maintenance_setup.sh'
+        source = setup.read_text().replace('/usr/local/libexec/hermes-provision-host-v3.py', str(self.directory / 'provisioner'))
+        (scripts / setup.name).write_text(source)
+        file = fixture / 'provision-host.sh'
+        file.write_text('#!/bin/sh\nif [ -n "$MISSING_SOURCE" ]; then\n'
+                        '  printf "%s\\n" "ERROR: FileNotFoundError; enrollment failed (details suppressed)" >&2\n  exit 1\nfi\n'
+                        'printf "%s\\n" "enroll $*" >> "$CALLS"\n')
+        file.chmod(0o700)
+        (fixture / 'hermes.env').write_text('HERMES_NAMESPACE=fixture\nHERMES_VELERO_STORAGE_LOCATION=fixture\n')
+        for args in (['init', '-q'], ['add', 'maintenance.sh', 'provision-host.sh'],
+                     ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+                      '-c', 'commit.gpgsign=false', 'commit', '-qm', 'Fixture']):
+            subprocess.run(['git', *args], cwd=fixture, check=True, capture_output=True)
+        revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=fixture, text=True).strip()
+        env = {k: v for k, v in self.env.items() if k != 'ENV_FILE'}
+        missing = subprocess.run(['bash', str(launcher), 'setup', '--kubeconfig', '/protected/existing/kubeconfig'],
+                                 env=env, text=True, capture_output=True, timeout=15)
+        self.assertEqual(missing.returncode, 2, missing.stderr)
+        self.assertIn('Target namespace: fixture', missing.stdout)
+        self.assertIn('sudo -- /bin/bash -c', missing.stderr)
+        self.assertIn(revision, missing.stderr)
+        self.assertIn('https://github.com/Tuxbull-Open-Source/kube.hermes_setup.git', missing.stderr)
+        # Parse the emitted administrator command via Bash's own quoting, but never
+        # execute sudo or the administrator program during this test.
+        command = next(line for line in missing.stderr.splitlines() if line.startswith('sudo -- /bin/bash -c '))
+        parsed = subprocess.run(['bash', '-c', 'sudo() { printf "%s\\0" "$@"; }; ' + command],
+                                check=True, capture_output=True, timeout=15).stdout.decode().split('\0')
+        self.assertEqual(parsed[:3], ['--', '/bin/bash', '-c'])
+        self.assertEqual(parsed[4:6], ['_', revision])
+        subprocess.run(['bash', '-n'], input=parsed[3], text=True, check=True, timeout=15)
+        self.assertFalse(self.calls.exists())
+
+        helper.touch(mode=0o700)
+        sudo.write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> "$CALLS"\n')
+        sudo.chmod(0o700)
+        (self.directory / 'provisioner').touch(mode=0o700)
+
+        unstaged = subprocess.run(['bash', str(launcher), 'setup'], env={**env, 'MISSING_SOURCE': 'yes'},
+                                  text=True, capture_output=True, timeout=15)
+        self.assertEqual(unstaged.returncode, 2)
+        self.assertIn('sudo -- /bin/bash -c ', unstaged.stderr)
+        self.assertFalse(self.calls.exists())
+
+        ready = subprocess.run(['bash', str(launcher), 'setup', '--kubeconfig', '/protected/existing/kubeconfig'],
+                               env=env, text=True, capture_output=True, timeout=15)
+        self.assertEqual(ready.returncode, 0, ready.stderr)
+        self.assertEqual(self.calls.read_text().splitlines(), [
+            f'enroll --revision {revision} --kubeconfig /protected/existing/kubeconfig',
+            f'{helper} --checkout {fixture} status', f'{helper} --checkout {fixture} list-backups',
+        ])
 
     def test_native_recovery_rejects_legacy_options_before_host_access(self):
         import sys
