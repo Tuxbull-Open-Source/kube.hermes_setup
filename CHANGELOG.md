@@ -4,6 +4,9 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- Group maintenance help by setup, checks, and recovery, with blank lines
+  between sections so it is easier to scan in a terminal.
+
 ## [v3.0.4]
 
 Maintenance operator guidance update. No change to application images, workload
