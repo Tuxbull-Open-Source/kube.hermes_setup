@@ -56,6 +56,17 @@ class MaintenanceContract(unittest.TestCase):
             self.assertIn(f"./maintenance.sh {command}", result.stdout)
         self.assertFalse(self.calls.exists())
 
+    def test_setup_help_explains_the_worker_kubeconfig(self):
+        for args in (('--help',), ('setup', '--help')):
+            with self.subTest(args=args):
+                result = self.run_cli(*args)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn('setup --kubeconfig PROTECTED_PATH', result.stdout)
+                self.assertIn('/etc/rancher/k3s/k3s.yaml', result.stdout)
+                self.assertIn('cluster-admin', result.stdout)
+                self.assertIn('checkout configuration', result.stdout)
+        self.assertFalse(self.calls.exists())
+
     def test_release_check_is_readonly_and_update_hint_is_fast_forward_only(self):
         import importlib.util
         from unittest.mock import patch
@@ -157,6 +168,14 @@ class MaintenanceContract(unittest.TestCase):
             subprocess.run(['git', *args], cwd=fixture, check=True, capture_output=True)
         revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=fixture, text=True).strip()
         env = {k: v for k, v in self.env.items() if k != 'ENV_FILE'}
+        missing_path = subprocess.run(['bash', str(launcher), 'setup'],
+                                      env={**env, 'KUBECONFIG': '/interactive/operator-config'},
+                                      text=True, capture_output=True, timeout=15)
+        self.assertEqual(missing_path.returncode, 2)
+        self.assertIn('Choose a protected kubeconfig', missing_path.stderr)
+        self.assertIn('./maintenance.sh setup --kubeconfig /etc/rancher/k3s/k3s.yaml', missing_path.stderr)
+        self.assertNotIn('sudo -- /bin/bash -c', missing_path.stderr)
+        self.assertFalse(self.calls.exists())
         missing = subprocess.run(['bash', str(launcher), 'setup', '--kubeconfig', '/protected/existing/kubeconfig'],
                                  env=env, text=True, capture_output=True, timeout=15)
         self.assertEqual(missing.returncode, 2, missing.stderr)
@@ -179,7 +198,7 @@ class MaintenanceContract(unittest.TestCase):
         sudo.chmod(0o700)
         (self.directory / 'provisioner').touch(mode=0o700)
 
-        unstaged = subprocess.run(['bash', str(launcher), 'setup'], env={**env, 'MISSING_SOURCE': 'yes'},
+        unstaged = subprocess.run(['bash', str(launcher), 'setup', '--kubeconfig', '/protected/existing/kubeconfig'], env={**env, 'MISSING_SOURCE': 'yes'},
                                   text=True, capture_output=True, timeout=15)
         self.assertEqual(unstaged.returncode, 2)
         self.assertIn('sudo -- /bin/bash -c ', unstaged.stderr)
@@ -192,6 +211,13 @@ class MaintenanceContract(unittest.TestCase):
             f'enroll --revision {revision} --kubeconfig /protected/existing/kubeconfig',
             f'{helper} --checkout {fixture} status', f'{helper} --checkout {fixture} list-backups',
         ])
+        self.calls.unlink()
+        with (fixture / 'hermes.env').open('a') as config:
+            config.write('KUBECONFIG=/protected/existing/kubeconfig\n')
+        configured = subprocess.run(['bash', str(launcher), 'setup'], env=env,
+                                    text=True, capture_output=True, timeout=15)
+        self.assertEqual(configured.returncode, 0, configured.stderr)
+        self.assertEqual(self.calls.read_text().splitlines()[0], f'enroll --revision {revision}')
 
     def test_native_recovery_rejects_legacy_options_before_host_access(self):
         import sys

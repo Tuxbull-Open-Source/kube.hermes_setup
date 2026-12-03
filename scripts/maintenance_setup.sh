@@ -6,7 +6,11 @@ PROVISIONER=/usr/local/libexec/hermes-provision-host-v3.py
 
 if [[ ${1:-} == --help || ${1:-} == -h ]]; then
   printf '%s\n' \
-    'Usage: ./maintenance.sh setup [--kubeconfig PROTECTED_PATH]' \
+    'Usage: ./maintenance.sh setup --kubeconfig PROTECTED_PATH' \
+    'PROTECTED_PATH: an existing absolute, root-owned, root-readable kubeconfig for the host worker.' \
+    'K3s lab example: /etc/rancher/k3s/k3s.yaml (cluster-admin; use only with administrator approval).' \
+    'Omit --kubeconfig only if KUBECONFIG is already set in the checkout configuration.' \
+    'Your interactive kubeconfig is not used automatically. Setup does not copy or create a credential.' \
     'Enroll or refresh this checkout, then verify status and list-backups.' \
     'If host preparation is missing, print one command for an administrator to review and run.' \
     'No backup, restore, workload restart, or sudo policy change.'
@@ -17,7 +21,7 @@ fail() { printf 'ERROR: %s\n' "$*" >&2; exit 2; }
 [[ -z ${ENV_FILE:-} ]] || fail 'Setup uses the checkout configuration; ENV_FILE override is not supported.'
 credential=()
 if (($#)); then
-  [[ $# -eq 2 && $1 == --kubeconfig && $2 == /* ]] || fail 'Usage: ./maintenance.sh setup [--kubeconfig PROTECTED_PATH]'
+  [[ $# -eq 2 && $1 == --kubeconfig && $2 == /* ]] || fail 'Supply --kubeconfig with an absolute protected kubeconfig path; see ./maintenance.sh setup --help.'
   credential=(--kubeconfig "$2")
 fi
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
@@ -25,7 +29,7 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OB
 rev=$(git --no-replace-objects -C "$ROOT_DIR" rev-parse HEAD)
 [[ $rev =~ ^[a-f0-9]{40}$ ]] || fail 'Expected an exact upstream Git commit.'
 [[ -z $(git --no-replace-objects -C "$ROOT_DIR" -c core.fsmonitor=false status --porcelain --untracked-files=no) ]] || fail 'Tracked checkout changes must be reviewed and committed first.'
-namespace=$(python3 - "$ROOT_DIR" <<'PY'
+namespace=$(python3 - "$ROOT_DIR" "${#credential[@]}" <<'PY'
 import re, shlex, sys
 from pathlib import Path
 root = Path(sys.argv[1])
@@ -44,6 +48,16 @@ stores = [words[0].partition('=')[2] for words in fields
           if len(words) == 1 and words[0].startswith('HERMES_VELERO_STORAGE_LOCATION=')]
 if len(stores) != 1 or not re.fullmatch(r'[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?', stores[0]):
     sys.exit('Set HERMES_VELERO_STORAGE_LOCATION to an existing writable Velero location in the checkout configuration first.')
+if sys.argv[2] == '0':
+    paths = [words[0].partition('=')[2] for words in fields
+             if len(words) == 1 and words[0].startswith('KUBECONFIG=')]
+    if len(paths) != 1 or not paths[0].startswith('/'):
+        print('ERROR: Choose a protected kubeconfig for the host worker before setup.\n'
+              'Ask your administrator for its absolute path. On a K3s lab, only if they approve '
+              'the native cluster-admin credential, run:\n'
+              '  ./maintenance.sh setup --kubeconfig /etc/rancher/k3s/k3s.yaml\n'
+              'Setup does not use your interactive kubeconfig automatically.', file=sys.stderr)
+        sys.exit(2)
 print(names[0])
 PY
 )

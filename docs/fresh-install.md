@@ -42,15 +42,45 @@ Check that the enabled Deployments are Ready and both PVCs are Bound. If UI acce
 
 ## 3. Enable backup and restore for this checkout
 
-Still as the checkout owner, run setup with the existing protected kubeconfig path supplied by your administrator. Replace the example path; omit the flag if the checkout's authoritative configuration already names that protected kubeconfig.
+First, choose the kubeconfig the host worker will use. This is separate from the
+operator's interactive `kubectl` context. Setup does not create a kubeconfig or
+copy one to a fixed location.
+
+- **Single-node K3s lab:** An administrator may explicitly approve the existing
+  `/etc/rancher/k3s/k3s.yaml`. This grants **cluster-admin** access; it is not a
+  least-privilege credential. No copy is needed.
+- **Other clusters or a narrower credential:** Have the administrator provide
+  the absolute path to the root-owned, root-readable maintenance kubeconfig on
+  the host. It must have the Kubernetes and Velero permissions needed for the
+  operations you will run.
+
+For the K3s lab option, confirm that both commands below return the same
+`kube-system` namespace UID. A mismatch means the operator and worker target
+different clusters; stop before enrollment.
 
 ```bash
-./maintenance.sh setup --kubeconfig /protected/existing/kubeconfig
+kubectl get namespace kube-system -o jsonpath='{.metadata.uid}{"\n"}'
+sudo kubectl --kubeconfig /etc/rancher/k3s/k3s.yaml \
+  get namespace kube-system -o jsonpath='{.metadata.uid}{"\n"}'
+```
+
+As the checkout owner, run setup with the approved path. Replace the K3s path
+if your administrator provided a different credential. Omit the option only
+if `KUBECONFIG` is already set in the checkout configuration (setting it only
+in your shell does not count).
+
+```bash
+./maintenance.sh setup --kubeconfig /etc/rancher/k3s/k3s.yaml
 ```
 
 If setup prints **Host preparation is missing**, confirm the namespace and full Git revision shown. Give the printed command to the host administrator. They must review the exact upstream revision and the command before running it on the maintenance host. The command fetches the reviewed commit from the canonical upstream into root-only staging, installs the v3 provisioner without replacing older helpers, and stages the commit. It never trusts root execution of files from the operator's checkout.
 
 After the administrator command succeeds, rerun the same `setup` command as the checkout owner. It enrolls this checkout, then runs `status` and `list-backups`. Both must identify your new namespace. **Workload status only** is not a successful maintenance check. Setup never triggers a backup, restore, or Pod restart. If you update this checkout later, run setup again to align its reviewed source and binding.
+
+When you supply `--kubeconfig`, enrollment saves the path in the root-owned
+checkout binding, not in `current_config/hermes.env`. Subsequent backup and
+restore operations use that binding without a flag. Pass the approved path
+again if you rerun setup without setting it in the checkout configuration.
 
 ## 4. Take and verify the first backup
 

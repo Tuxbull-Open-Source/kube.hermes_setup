@@ -172,8 +172,11 @@ checkout configuration. Then, as the checkout owner, run:
 ./maintenance.sh setup --kubeconfig /protected/existing/kubeconfig
 ```
 
-Use the administrator-provided path, or omit `--kubeconfig` if the checkout
-configuration already sets it. If host preparation is missing, give the
+Use the administrator-approved path to an existing root-owned worker kubeconfig.
+On a K3s lab, `/etc/rancher/k3s/k3s.yaml` is an option if the administrator
+approves its cluster-admin access. No copy is needed. See [how to choose and
+verify the worker credential](docs/fresh-install.md#3-enable-backup-and-restore-for-this-checkout).
+Omit `--kubeconfig` only if the checkout configuration already sets it. If host preparation is missing, give the
 **printed command** to your administrator. They review the commit and command,
 then run it on the maintenance host. Rerun the same `setup` command afterward:
 it enrolls this checkout and verifies `status` and `list-backups`. Confirm both

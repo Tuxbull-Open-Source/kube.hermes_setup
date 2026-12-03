@@ -141,7 +141,7 @@ usage() {
   cat <<'EOF'
 Usage:
   ./maintenance.sh check-release
-  ./maintenance.sh setup [--kubeconfig PROTECTED_PATH]
+  ./maintenance.sh setup --kubeconfig PROTECTED_PATH
   ./maintenance.sh status
   ./maintenance.sh restart
   ./maintenance.sh plan [--latest-stable]
@@ -156,8 +156,12 @@ Host maintenance/recovery:
   check-release: compare this checkout with the latest published GitHub release;
   print safe update instructions without fetching or updating the checkout.
   First-time setup: see README.md#setting-up-backup-and-restore.
-  Run ./maintenance.sh setup. If administrator preparation is required, setup
-  prints the command. Rerun setup after preparation to enroll and verify.
+  PROTECTED_PATH is an existing absolute, root-owned, root-readable kubeconfig
+  for the host worker. On a K3s lab, an administrator can explicitly approve
+  /etc/rancher/k3s/k3s.yaml (cluster-admin). Omit --kubeconfig only if KUBECONFIG
+  is already set in the checkout configuration, not just in your shell.
+  If administrator preparation is required, setup prints the command. Rerun
+  the same setup command afterward to enroll and verify.
   Requires existing Kubernetes/Velero, Python with PyYAML, and systemd/sudo.
   backup: cold PVC backup with temporary application downtime; restores replicas.
   restore: safety backup, then destructive replacement of this instance's data.

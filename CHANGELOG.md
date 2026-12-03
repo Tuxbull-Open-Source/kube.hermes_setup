@@ -4,6 +4,9 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- Explain the required worker kubeconfig in maintenance setup help, including
+  the opt-in K3s lab example. Reject a missing path before administrator staging.
+
 ## [v3.0.3]
 
 Maintenance setup and diagnostics update. Application image defaults, deployment

@@ -79,8 +79,14 @@ make arbitrary secrets pasted into a source file safe. Never force-add private d
 
 ## Administrator provisioning and trust boundary
 
-Run `./maintenance.sh setup [--kubeconfig PROTECTED_PATH]` from the target checkout
-as its owner. Setup shows the configured namespace and exact revision. If host
+Run `./maintenance.sh setup --kubeconfig PROTECTED_PATH` from the target checkout
+as its owner. The path is to an existing absolute, root-owned, root-readable
+kubeconfig for the host worker. Omit the option only if the checkout configuration
+already sets `KUBECONFIG`. The operator's shell kubeconfig is not inherited. On a
+K3s lab, `/etc/rancher/k3s/k3s.yaml` is an example **only if the administrator
+approves its cluster-admin access**. Setup does not create or copy credentials.
+
+Setup shows the configured namespace and exact revision. If host
 preparation is missing, it prints a command for the administrator to review and
 run on the maintenance host; setup does not run that command on its own. The
 administrator command independently fetches the exact commit from canonical
