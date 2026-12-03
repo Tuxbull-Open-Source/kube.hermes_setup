@@ -136,7 +136,7 @@ https://systemische-gesellschaft.de/weiterbildung/arbeitsbereiche/systemisches-c
 
 ### International Coaching Federation – Kernkompetenzen
 
-https://www.coachfederation.de/verband/icf-kernkompetenzen.html
+https://coachingfederation.de/icf-kernkompetenzen/
 
 Übernommen:
 

@@ -226,7 +226,7 @@ must still allow the PV and PVC resource types. Velero gates FSB/PVR creation on
 those filters and can
 otherwise report a Completed resource restore with no volume restores. The exact
 PVR coverage gate must not be weakened. See the upstream
-[restore implementation](https://github.com/vmware-tanzu/velero/blob/v1.18.0/pkg/restore/restore.go).
+[restore implementation](https://github.com/velero-io/velero/blob/v1.18.0/pkg/restore/restore.go).
 
 Kopia samples are not a complete logical-data or application-recovery proof.
 On a failure after deletion, preserve the safety backup and private stage records;
