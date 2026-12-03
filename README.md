@@ -16,9 +16,9 @@ shared volumes, profiles, and tools.
 
 The repository is template-driven. Deployment-specific configuration, credentials, OAuth state, kubeconfigs, rendered artifacts, and backups must remain outside Git.
 
-**Installer version: 3.0.3** (see [`VERSION`](VERSION) and the
-[release notes](CHANGELOG.md#v303)). This version adds guided host-maintenance
-setup and a read-only check for the latest published installer release.
+**Installer version: 3.0.4** (see [`VERSION`](VERSION) and the
+[release notes](CHANGELOG.md#v304)). This version clarifies the host-maintenance
+kubeconfig input and shows how to follow a running backup.
 The [3.0.0 release](CHANGELOG.md#v300---2026-12-02) removed
 `maintain.sh`; use `maintenance.sh` instead. There is no compatibility wrapper or
 symlink. Update scripts and automation that invoke the removed name.
@@ -172,8 +172,11 @@ checkout configuration. Then, as the checkout owner, run:
 ./maintenance.sh setup --kubeconfig /protected/existing/kubeconfig
 ```
 
-Use the administrator-provided path, or omit `--kubeconfig` if the checkout
-configuration already sets it. If host preparation is missing, give the
+Use the administrator-approved path to an existing root-owned worker kubeconfig.
+On a K3s lab, `/etc/rancher/k3s/k3s.yaml` is an option if the administrator
+approves its cluster-admin access. No copy is needed. See [how to choose and
+verify the worker credential](docs/fresh-install.md#3-enable-backup-and-restore-for-this-checkout).
+Omit `--kubeconfig` only if the checkout configuration already sets it. If host preparation is missing, give the
 **printed command** to your administrator. They review the commit and command,
 then run it on the maintenance host. Rerun the same `setup` command afterward:
 it enrolls this checkout and verifies `status` and `list-backups`. Confirm both

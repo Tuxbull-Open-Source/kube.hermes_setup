@@ -4,6 +4,16 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [v3.0.4]
+
+Maintenance operator guidance update. No change to application images, workload
+manifests, or the privileged host helper.
+
+- Explain the required worker kubeconfig in maintenance setup help, including
+  the opt-in K3s lab example. Reject a missing path before administrator staging.
+- After a cold backup launches, show a five-second `watch` command for following
+  progress. Keep the existing one-shot logs hint and machine-readable output.
+
 ## [v3.0.3]
 
 Maintenance setup and diagnostics update. Application image defaults, deployment
