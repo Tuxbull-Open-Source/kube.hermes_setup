@@ -4,14 +4,17 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [v3.0.2]
+
+Documentation-only patch. No installer behavior, manifests, image pins, or
+configuration defaults changed. No redeployment is needed for these changes.
+
 - Add [maintenance flowcharts](docs/maintenance-flowcharts.md) for command
   selection, upgrade, backup, and restore. Link them from the README.
 - Add [installer script flowcharts](docs/installer-flowcharts.md) for configuration,
   installation, host enrollment, and diagnostics.
-
 - Add a [component overview](docs/components.md) covering services, storage,
   profiles, and tooling.
-
 - Update moved documentation links in the post-setup guide, recovery and SSO
   references, and the bundled coaching bibliography.
 
