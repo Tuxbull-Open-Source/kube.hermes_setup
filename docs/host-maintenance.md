@@ -79,6 +79,15 @@ make arbitrary secrets pasted into a source file safe. Never force-add private d
 
 ## Administrator provisioning and trust boundary
 
+Run `./maintenance.sh` for usage and a non-interactive, read-only registration
+check; `./maintenance.sh --help` prints usage without contacting the host helper.
+For a stale or missing registration use the setup command printed by the CLI.
+If the checkout already sets the worker kubeconfig, use `./maintenance.sh setup`
+without a path override. If sudo needs a password, run `./maintenance.sh status`
+in a host terminal. If authorization is denied, check `sudo -l` with the host
+administrator rather than rerunning the checkout as root. A worker API error is
+not proof that host sudo access or Kubernetes RBAC must be broadened.
+
 Run `./maintenance.sh setup --kubeconfig PROTECTED_PATH` from the target checkout
 as its owner. The path is to an existing absolute, root-owned, root-readable
 kubeconfig for the host worker. Omit the option only if the checkout configuration

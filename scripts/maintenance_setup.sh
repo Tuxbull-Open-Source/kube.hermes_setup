@@ -29,11 +29,13 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OB
 rev=$(git --no-replace-objects -C "$ROOT_DIR" rev-parse HEAD)
 [[ $rev =~ ^[a-f0-9]{40}$ ]] || fail 'Expected an exact upstream Git commit.'
 [[ -z $(git --no-replace-objects -C "$ROOT_DIR" -c core.fsmonitor=false status --porcelain --untracked-files=no) ]] || fail 'Tracked checkout changes must be reviewed and committed first.'
-namespace=$(python3 - "$ROOT_DIR" "${#credential[@]}" <<'PY'
+namespace=$(python3 - "$ROOT_DIR" "${credential[1]:-}" <<'PY'
 import re, shlex, sys
 from pathlib import Path
 root = Path(sys.argv[1])
 paths = [p for p in (root / 'hermes.env', root / 'current_config/hermes.env') if p.exists() or p.is_symlink()]
+if not paths:
+    sys.exit('No checkout configuration found. Run ./configure.sh --no-install as the checkout owner, then retry setup.')
 try:
     if len(paths) != 1 or paths[0].resolve() != paths[0] or not paths[0].is_file():
         raise ValueError()
@@ -42,15 +44,21 @@ try:
              if len(words) == 1 and words[0].startswith('HERMES_NAMESPACE=')]
     if len(names) != 1 or not re.fullmatch(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?', names[0]):
         raise ValueError()
+except PermissionError:
+    sys.exit('Checkout configuration is not readable. Ask the checkout owner to verify file and directory permissions. Do not run setup as root.')
 except (OSError, ValueError):
     sys.exit('Require exactly one regular checkout configuration with an explicit namespace; run configure.sh or review the saved config.')
 stores = [words[0].partition('=')[2] for words in fields
           if len(words) == 1 and words[0].startswith('HERMES_VELERO_STORAGE_LOCATION=')]
 if len(stores) != 1 or not re.fullmatch(r'[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?', stores[0]):
     sys.exit('Set HERMES_VELERO_STORAGE_LOCATION to an existing writable Velero location in the checkout configuration first.')
-if sys.argv[2] == '0':
-    paths = [words[0].partition('=')[2] for words in fields
-             if len(words) == 1 and words[0].startswith('KUBECONFIG=')]
+paths = [words[0].partition('=')[2] for words in fields
+         if len(words) == 1 and words[0].startswith('KUBECONFIG=')]
+if len(paths) > 1 or (paths and paths[0] and not paths[0].startswith('/')):
+    sys.exit('Review KUBECONFIG in the checkout configuration: use one approved absolute path.')
+if sys.argv[2] and paths and paths[0] and paths[0] != sys.argv[2]:
+    sys.exit('Worker path conflicts with checkout configuration. To use the configured path, omit --kubeconfig:\n  ./maintenance.sh setup')
+if not sys.argv[2]:
     if len(paths) != 1 or not paths[0].startswith('/'):
         print('ERROR: Choose a protected kubeconfig for the host worker before setup.\n'
               'Ask your administrator for its absolute path. On a K3s lab, only if they approve '
@@ -118,10 +126,12 @@ digest=$(sha256sum "$stage/source.tar"); digest=${digest%% *}
 "$p" --stage-archive "$stage/source.tar" --archive-sha256 "$digest" --revision "$rev"
 ADMIN
 )
-  printf '%s\n' 'Host preparation is missing for this revision. Nothing was enrolled.' \
+  printf '%s\n' "${1:-Host preparation is missing for this revision. Nothing was enrolled.}" \
     'Ask the host administrator to review this upstream commit and the command, then run it on this host:' >&2
   printf 'sudo -- /bin/bash -c %q _ %q\n' "$admin" "$rev" >&2
-  printf '%s\n' 'After it succeeds, rerun the same ./maintenance.sh setup command as the checkout owner.' >&2
+  printf 'After it succeeds, run as the checkout owner:\n  ./maintenance.sh setup' >&2
+  if ((${#credential[@]})); then printf ' %q' "${credential[@]}" >&2; fi
+  printf '\n' >&2
   exit 2
 }
 
@@ -135,8 +145,14 @@ else
   printf '%s\n' "$enrollment" >&2
   if [[ $enrollment == *'FileNotFoundError; enrollment failed (details suppressed)'* ]]; then
     printf '%s\n' 'If the commit is already staged, ask the administrator to check the other protected enrollment paths.' >&2
-    admin_handoff
+    admin_handoff 'A required enrollment file was not found. Only stage this revision if it has not already been staged.'
   fi
+  case "$enrollment" in
+    *'Host command failed; no raw output disclosed'*)
+      printf '%s\n' 'The provisioner could not complete its host checks. Ask the administrator to verify host tools, worker credential access to kube-system and the target namespace, and both PVCs. The protected helper did not identify this as an RBAC denial.' >&2 ;;
+    *'not allowed to execute'*|*'not in the sudoers'*|*'sudo:'*)
+      printf '%s\n' 'Check sudo -l as the checkout owner. Ask the host administrator to verify access to the enrollment command; do not run the checkout as root.' >&2 ;;
+  esac
   exit 1
 fi
 ./maintenance.sh status

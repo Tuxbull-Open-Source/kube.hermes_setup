@@ -57,9 +57,12 @@ try:
 except (OSError, ValueError):
     sys.exit("Provisioner or parents are not protected root-owned paths; refusing sudo.")
 '
-if ! protocol="$(/usr/bin/sudo "$HELPER" --protocol-version 2>/dev/null)" ||
-   [[ "$protocol" != hermes-enrollment-v3-regular-install ]]; then
-  printf 'Cannot verify isolated-helper provisioning support. Have an administrator install the reviewed provisioner and verify sudo access; no enrollment was attempted.\n' >&2
+if ! protocol="$(/usr/bin/sudo "$HELPER" --protocol-version)"; then
+  printf 'Cannot invoke the protected provisioner. Check sudo -l as the checkout owner; ask the host administrator to verify access to %s. No enrollment was attempted.\n' "$HELPER" >&2
+  exit 2
+fi
+if [[ "$protocol" != hermes-enrollment-v3-regular-install ]]; then
+  printf 'Incompatible host provisioner protocol. Have the administrator verify the reviewed v3 provisioner before retrying setup. No enrollment was attempted.\n' >&2
   exit 2
 fi
 args=(--checkout "$ROOT_DIR" --revision "$revision")
