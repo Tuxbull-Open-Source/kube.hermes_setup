@@ -16,9 +16,9 @@ shared volumes, profiles, and tools.
 
 The repository is template-driven. Deployment-specific configuration, credentials, OAuth state, kubeconfigs, rendered artifacts, and backups must remain outside Git.
 
-**Installer version: 3.0.5** (see [`VERSION`](VERSION) and the
-[release notes](CHANGELOG.md#v305)). This patch makes maintenance help easier
-to scan in the terminal without changing maintenance behavior.
+**Installer version: 3.0.6** (see [`VERSION`](VERSION) and the
+[release notes](CHANGELOG.md#v306)). Run `./maintenance.sh` to check registration
+without a password prompt, or `./maintenance.sh --help` for help only.
 The [3.0.0 release](CHANGELOG.md#v300---2026-12-02) removed
 `maintain.sh`; use `maintenance.sh` instead. There is no compatibility wrapper or
 symlink. Update scripts and automation that invoke the removed name.
