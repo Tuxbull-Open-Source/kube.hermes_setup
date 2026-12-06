@@ -123,6 +123,41 @@ class MaintenanceContract(unittest.TestCase):
         self.assertIn('docs/host-maintenance.md', result.stderr)
         self.assertIn('-n hermes get pods,svc,ingress,networkpolicy -o wide', self.calls.read_text())
 
+    def test_maintenance_guidance_by_state(self):
+        helper = self.directory / 'helper'
+        helper.touch(mode=0o700)
+        sudo = self.directory / 'sudo'
+        sudo.write_text('#!/bin/sh\necho "$FAILURE" >&2\nexit 3\n')
+        sudo.chmod(0o700)
+        launcher = self.directory / 'maintenance.sh'
+        launcher.write_text((ROOT / 'maintenance.sh').read_text()
+                            .replace('/usr/local/libexec/hermes-maintenance-v3.py', str(helper))
+                            .replace('/usr/bin/sudo', str(sudo)))
+        env = {k: v for k, v in self.env.items() if k != 'ENV_FILE'}
+        def run(*args, failure=''):
+            return subprocess.run(['bash', str(launcher), *args], env={**env, 'FAILURE': failure},
+                                  capture_output=True, text=True, timeout=10)
+        self.assertIn('./configure.sh --no-install', run().stderr)
+        config = self.directory / 'hermes.env'
+        config.write_text('HERMES_NAMESPACE=fixture\nKUBECONFIG=/private/not-for-output\n')
+        stale = 'ERROR: Installed helper differs from enrolled source; re-enroll this checkout'
+        self.assertIn('  ./maintenance.sh setup\n', run(failure=stale).stderr)
+        for cmd in ('status', 'backup', 'list-backups'):
+            result = run(cmd, failure=stale)
+            self.assertEqual(result.returncode, 3)
+            self.assertIn('  ./maintenance.sh setup\n', result.stderr)
+            self.assertNotIn('/private/not-for-output', result.stderr)
+        config.write_text('HERMES_NAMESPACE=fixture\n')
+        self.assertIn('setup --kubeconfig PROTECTED_PATH', run('status', failure=stale).stderr)
+        denied = run('status', failure='sudo: a password is required')
+        self.assertIn('sudo -l', denied.stderr)
+        self.assertNotIn('re-enroll', denied.stderr)
+        self.assertIn('check permission for',
+                      run('status', failure='sudo: user is not allowed to execute helper').stderr)
+        self.assertIn('does not prove an RBAC denial', run('status', failure='ERROR: Command failed: kubectl').stderr)
+        unknown = run('status', failure='ERROR: cannot identify cluster')
+        self.assertEqual(unknown.stderr, 'ERROR: cannot identify cluster\n')
+
     def test_backup_launch_keeps_one_shot_hint_and_adds_watch_on_stderr(self):
         op = 'checkout-' + 'a' * 24 + '-' + 'b' * 12
         helper = self.directory / 'host-helper'
@@ -247,6 +282,12 @@ class MaintenanceContract(unittest.TestCase):
         self.calls.unlink()
         with (fixture / 'hermes.env').open('a') as config:
             config.write('KUBECONFIG=/protected/existing/kubeconfig\n')
+        conflict = subprocess.run(['bash', str(launcher), 'setup', '--kubeconfig', '/different'],
+                                  env=env, text=True, capture_output=True, timeout=15)
+        self.assertNotEqual(conflict.returncode, 0)
+        self.assertIn('omit --kubeconfig', conflict.stderr)
+        self.assertIn('./maintenance.sh setup', conflict.stderr)
+        self.assertFalse(self.calls.exists())
         configured = subprocess.run(['bash', str(launcher), 'setup'], env=env,
                                     text=True, capture_output=True, timeout=15)
         self.assertEqual(configured.returncode, 0, configured.stderr)

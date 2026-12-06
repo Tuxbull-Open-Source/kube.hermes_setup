@@ -11,10 +11,49 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HOST_HELPER=/usr/local/libexec/hermes-maintenance-v3.py
 
 host_setup_hint() {
-  printf '%s\n' \
-    'Run ./maintenance.sh setup to set up or align this checkout.' \
-    'If host preparation is missing, setup prints the exact command for your administrator.' \
-    'See docs/host-maintenance.md#administrator-provisioning-and-trust-boundary.' >&2
+  local configs=() file
+  for file in "$ROOT_DIR/hermes.env" "$ROOT_DIR/current_config/hermes.env"; do
+    if [[ -e $file || -L $file ]]; then configs+=("$file"); fi
+  done
+  if ((${#configs[@]} == 0)); then
+    printf '%s\n' 'No checkout configuration found. As the checkout owner, run:' '  ./configure.sh --no-install' 'Then run ./maintenance.sh setup with the approved worker kubeconfig.' >&2
+  elif ((${#configs[@]} != 1)) || [[ ! -f ${configs[0]} || ! -r ${configs[0]} || -L ${configs[0]} ]]; then
+    printf '%s\n' 'Cannot select one readable regular checkout configuration. Review hermes.env and current_config/hermes.env with the checkout owner; do not run setup as root.' >&2
+  elif python3 - "${configs[0]}" <<'PY'
+import shlex, sys
+try:
+    with open(sys.argv[1]) as f:
+        fields = [shlex.split(line, comments=True) for line in f]
+    paths = [w[0][len('KUBECONFIG='):] for w in fields if len(w)==1 and w[0].startswith('KUBECONFIG=')]
+except (ValueError, OSError):
+    sys.exit(2)
+sys.exit(0 if len(paths)==1 and paths[0].startswith('/') else 1)
+PY
+  then
+    printf '%s\n' 'Use the worker kubeconfig already set in the checkout. Run as the checkout owner:' '  ./maintenance.sh setup' >&2
+  else
+    printf '%s\n' 'No usable configured worker kubeconfig found. Ask the administrator for its approved absolute path; substitute it for PROTECTED_PATH:' '  ./maintenance.sh setup --kubeconfig PROTECTED_PATH' >&2
+  fi
+  printf '%s\n' 'After setup succeeds, verify with ./maintenance.sh status and ./maintenance.sh list-backups.' 'See docs/host-maintenance.md#administrator-provisioning-and-trust-boundary.' >&2
+}
+
+# Keep helper stdout and exit status; only add advice for identified failures.
+host_run() {
+  local msg rc=0
+  { msg=$(LC_ALL=C /usr/bin/sudo "$@" 2>&1 >&3) || rc=$?; } 3>&1
+  [[ -z $msg ]] || printf '%s\n' "$msg" >&2
+  if ((rc)); then
+    case "$msg" in
+      *'re-enroll this checkout'*|*'not enrolled for host maintenance'*|*'missing or ambiguous configuration'*) host_setup_hint ;;
+      *'a password is required'*|*'a terminal is required'*)
+        printf '%s\n' 'sudo needs authentication. In an interactive host terminal run ./maintenance.sh status. If it is denied, check sudo -l with your administrator.' >&2 ;;
+      *'Command failed: kubectl'*)
+        printf '%s\n' 'The worker Kubernetes request failed; this alone does not prove an RBAC denial. Ask the administrator to verify API reachability and access to the bound namespace using the worker kubeconfig, not your interactive context.' >&2 ;;
+      *'sudo:'*|*'is not allowed to execute'*|*'is not in the sudoers'*)
+        printf '%s\n' 'Host helper could not run via sudo. In your host terminal run: sudo -l' "If access is denied, ask your administrator to check permission for $HOST_HELPER. Do not rerun the checkout script as root." >&2 ;;
+    esac
+  fi
+  return "$rc"
 }
 
 # One checkout owns one configured namespace. Never select a second target.
@@ -36,7 +75,7 @@ case "${1:-}" in
       launch_rc=0
       launch_output=$(
         launch_rc=0
-        /usr/bin/sudo "$HOST_HELPER" --checkout "$ROOT_DIR" "$@" || launch_rc=$?
+        host_run "$HOST_HELPER" --checkout "$ROOT_DIR" "$@" || launch_rc=$?
         printf '\001'
         exit "$launch_rc"
       ) || launch_rc=$?
@@ -53,11 +92,11 @@ case "${1:-}" in
       fi
       exit "$launch_rc"
     fi
-    exec /usr/bin/sudo "$HOST_HELPER" --checkout "$ROOT_DIR" "$@" ;;
+    host_run "$HOST_HELPER" --checkout "$ROOT_DIR" "$@"; exit ;;
   status)
     if [[ -x "$HOST_HELPER" ]]; then
       [[ -z "${ENV_FILE:-}" ]] || { printf 'Host maintenance uses the checkout configuration; ENV_FILE override is not supported.\n' >&2; exit 2; }
-      exec /usr/bin/sudo "$HOST_HELPER" --checkout "$ROOT_DIR" "$@"
+      host_run "$HOST_HELPER" --checkout "$ROOT_DIR" "$@"; exit
     fi
     printf 'Workload status only: the host maintenance helper is unavailable; backup/restore readiness is not verified.\n' >&2
     host_setup_hint ;;
@@ -108,7 +147,11 @@ except OSError as exc:
 PY
   )
 }
-[[ -f "$ENV_FILE" ]] && {
+read_runtime_env=true
+if [[ ${HERMES_MAINTAIN_LIB_ONLY:-false} != true ]]; then
+  case ${1:-} in ''|-h|--help|help) read_runtime_env=false ;; esac
+fi
+[[ $read_runtime_env == true && -f "$ENV_FILE" ]] && {
   command -v python3 >/dev/null 2>&1 || { printf 'ERROR: Missing required command: python3\n' >&2; exit 1; }
   command -v base64 >/dev/null 2>&1 || { printf 'ERROR: Missing required command: base64\n' >&2; exit 1; }
   parse_env_file
@@ -179,6 +222,9 @@ Host maintenance/recovery:
 
   Set up
     ./maintenance.sh setup --kubeconfig PROTECTED_PATH
+
+    Already configured? Run ./maintenance.sh setup to refresh a stale binding
+    if the checkout defines KUBECONFIG. For a read-only check, run status.
 
     Use an existing root-owned, root-readable kubeconfig (absolute path).
     K3s lab example: /etc/rancher/k3s/k3s.yaml (cluster-admin; ask your admin).
@@ -1007,7 +1053,16 @@ if [[ "${HERMES_MAINTAIN_LIB_ONLY:-false}" != true ]]; then
     reconcile-browser-token) reconcile_browser_token "$@" ;;
     rotate-passwords) rotate_passwords "$@" ;;
     rotate-browser-token) rotate_browser_token "$@" ;;
-    -h|--help|help|"") usage ;;
+    -h|--help|help) usage ;;
+    "")
+      usage
+      if [[ ! -x $HOST_HELPER || ( ! -f $ROOT_DIR/hermes.env && ! -f $ROOT_DIR/current_config/hermes.env ) ]]; then
+        [[ -x $HOST_HELPER ]] || printf 'Host maintenance helper is missing or not executable.\n' >&2
+        host_setup_hint
+      else
+        printf 'Checking host maintenance registration (read-only, no password prompt):\n' >&2
+        host_run -n "$HOST_HELPER" --checkout "$ROOT_DIR" status
+      fi ;;
     *) usage; fail "unknown command: $cmd" ;;
   esac
 fi

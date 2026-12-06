@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- Show registration status on bare maintenance invocation without prompting for
+  sudo. Distinguish missing configuration, stale enrollment, conflicting worker
+  paths and host authorization failures, with checkout-specific next commands.
+
 ## [v3.0.5]
 
 - Group maintenance help by setup, checks, and recovery, with blank lines
