@@ -42,6 +42,19 @@ def require(ok, message):
         raise RecoveryError(message)
 
 
+def utc_timestamp(value):
+    """Format an observed timestamp without guessing a missing time or zone."""
+    if not isinstance(value, str):
+        return None
+    try:
+        stamp = dt.datetime.fromisoformat(value.replace('Z', '+00:00'))
+        if stamp.tzinfo is not None:
+            return stamp.astimezone(dt.timezone.utc).isoformat().replace('+00:00', 'Z')
+    except (ValueError, OverflowError):
+        pass
+    return None
+
+
 def now():
     return dt.datetime.now(dt.timezone.utc)
 
@@ -539,6 +552,8 @@ done'''
                             p.get('spec', {}).get('pod', {}).get('namespace') == ns and
                             p.get('status', {}).get('phase') == 'Completed')
             result.append({'name': name, 'phase': s.get('phase'), 'expires': s.get('expiration'),
+                           'startedAt': utc_timestamp(s.get('startTimestamp')),
+                           'completedAt': utc_timestamp(s.get('completionTimestamp')),
                            'namespaceSelected': True, 'completedFilesystemVolumes': completed,
                            'eligible': eligible, 'restoreTestEvidence': 'not recorded by listing',
                            'warnings': s.get('warnings', 0), 'errors': s.get('errors', 0)})

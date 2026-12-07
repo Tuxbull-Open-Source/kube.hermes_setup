@@ -388,6 +388,23 @@ class RecoveryTests(unittest.TestCase):
             with self.assertRaises(r.RecoveryError):
                 self.b._velero_wait('restores', 'restore', meta)
 
+    def test_listing_reports_observed_backup_times_in_utc(self):
+        name, _ = self.backup()
+        status = self.b.backups[name]['status']
+        start = '2026-01-02T03:04:05+02:00'
+        end = '2026-01-02T01:14:05Z'
+        for phase, times, expected in (
+                ('Completed', {'startTimestamp': start, 'completionTimestamp': end}, ('2026-01-02T01:04:05Z', end)),
+                ('InProgress', {'startTimestamp': start}, ('2026-01-02T01:04:05Z', None)),
+                ('Completed', {}, (None, None))):
+            with self.subTest(phase=phase, times=times):
+                self.b.backups[name]['status'] = dict(status, phase=phase, **times)
+                row, = self.b.list_backups(self.ns)
+                self.assertEqual((row['startedAt'], row['completedAt']), expected)
+                self.assertEqual(row['expires'], status['expiration'])
+                self.assertEqual(row['eligible'], phase == 'Completed')
+                self.assertEqual(row['completedFilesystemVolumes'], 2)
+
     def test_safe_listing_does_not_export_metadata(self):
         self.backup()
         result = self.b.list_backups(self.ns)
