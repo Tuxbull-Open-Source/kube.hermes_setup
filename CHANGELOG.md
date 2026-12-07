@@ -4,6 +4,9 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- `list-backups` reports the observed Velero start and completion times in UTC
+  (`startedAt`, `completedAt`), or `null` when unknown.
+
 ## [v3.0.6]
 
 - Show registration status on bare maintenance invocation without prompting for
