@@ -5,14 +5,15 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
-[[ "$(<VERSION)" == 3.0.6 ]]
+[[ "$(<VERSION)" == 3.0.7 ]]
+grep -Fxq '## [v3.0.7]' CHANGELOG.md
 grep -Fxq '## [v3.0.6]' CHANGELOG.md
 grep -Fxq '## [v3.0.5]' CHANGELOG.md
 grep -Fxq '## [v3.0.4]' CHANGELOG.md
 grep -Fxq '## [v3.0.3]' CHANGELOG.md
 grep -Fxq '## [v3.0.2]' CHANGELOG.md
-grep -Fq 'CHANGELOG.md#v306' README.md
-grep -Fq '**Installer version: 3.0.6**' README.md
+grep -Fq 'CHANGELOG.md#v307' README.md
+grep -Fq '**Installer version: 3.0.7**' README.md
 grep -Fxq '## [v3.0.1]' CHANGELOG.md
 grep -Fq '## [v3.0.0] - 2026-12-02' CHANGELOG.md
 grep -Fq '## [v2.9.1] - 2026-12-02' CHANGELOG.md

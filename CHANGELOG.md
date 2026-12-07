@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [v3.0.7]
+
 - `list-backups` reports the observed Velero start and completion times in UTC
   (`startedAt`, `completedAt`), or `null` when unknown.
 
