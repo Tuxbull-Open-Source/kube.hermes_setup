@@ -60,6 +60,8 @@ See [recovery ownership](docs/operations.md#backup-and-recovery-operator-owned-v
 
 ## Quick start
 
+**Operator instructions:** [Install](docs/operator-quick-reference.md#install-a-new-instance) · [Update](docs/operator-quick-reference.md#update-the-runtime-images) · [Back up](docs/operator-quick-reference.md#back-up-the-instance) · [Restore](docs/operator-quick-reference.md#restore-an-instance).
+
 For a new cluster that already has Velero, follow the [fresh install and first
 backup guide](docs/fresh-install.md).
 
