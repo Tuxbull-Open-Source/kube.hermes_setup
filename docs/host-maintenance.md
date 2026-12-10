@@ -209,6 +209,52 @@ browser/CDP, logical data, profiles and required tools. Failure does not automat
 roll back data or replay installation. Phase output distinguishes an applied
 rollout with failed post-checks from a pre-install failure.
 
+### Qualify an existing installation
+
+Enrollment, backup launch, restore eligibility and upgrade compatibility are
+separate checks. Do not copy a binding from another checkout, even for the same
+namespace and PVCs. A successful setup does not authorize changing the private
+installer configuration, installed packages or running images.
+
+1. **Existing addon/bootstrap settings:** A normal installation can be enrolled
+   and backed up as configured. If `plan` rejects bootstrap or addon replay,
+   stop. The image-only upgrade requires explicit `HERMES_BOOTSTRAP_MODE=disabled`
+   and empty `HERMES_ADDON_REQUIREMENTS`; it does not upgrade persistent addons.
+   Do not delete requirements, change the bootstrap profile, or rerun the
+   installer just to pass this check. Keeping the current install unchanged is
+   supported. If an image-only conversion is intended, separately approve the
+   exact private configuration changes (including their effect on future fresh
+   installs), preserve the original answers/config privately, and qualify the
+   change in a disposable installation before adopting it.
+2. **Choose exact pins, without editing anything.** From this checkout run:
+
+   ```bash
+   ./maintenance.sh review-pins
+   ```
+
+   This prints all three proposed `IMAGE=publisher:version@sha256:…`
+   assignments only after checking the configured versions' stable publisher
+   releases and registry manifests. It never selects newer versions. A missing
+   release or changed digest is a stop, not approval to use `--latest-stable`.
+   For restore of a checkpoint from tag-only images, use
+   `./maintenance.sh review-pins --restore` instead. This checks registry bytes,
+   **not** release stability or checkpoint identity. Compare the repository,
+   version and digest to evidence for the images at backup time; a current tag
+   may have moved. For a multi-platform image, verify the recorded platform
+   manifest is in the reviewed index. If that cannot be established, do not
+   treat the recovery candidate as a verified pin or start restore.
+3. **Apply only after review.** The checkout owner makes any separately approved
+   changes to its existing private configuration and corresponding saved wizard
+   answers. Review the diff privately: no namespace, PVC, credential or unrelated
+   input changes. Do not edit the protected snapshot. Rerun the same
+   `./maintenance.sh setup` command (including the approved `--kubeconfig` path
+   when required). Confirm the namespace in both verification results. For an
+   upgrade, `./maintenance.sh plan` now checks the selected versions and
+   renders a plan without rollout. Review that plan and qualify the actual
+   transition on an isolated installation before `./maintenance.sh upgrade PLAN`.
+   For restore, check `./maintenance.sh list-backups` for the exact eligible
+   checkpoint. Pin review never starts or authorizes a restore.
+
 ### Cold backup and listing
 
 The backend freezes the recorded replica map, waits for writers to terminate,
@@ -221,7 +267,7 @@ absence or safe resume cannot be established, writers remain stopped and private
 recovery metadata identifies the interrupted operation.
 
 The listing distinguishes namespace selection, completed filesystem volume records
-and eligibility for this repository's recovery protocol. Cluster-wide/scheduled
+and eligibility for this repository's recovery protocol. `eligibilityState: unverified` with `eligible: null` means the backend could not read required evidence; it does not mean the backup failed. The administrator checks worker access and Velero availability before repeating `./maintenance.sh list-backups`. Cluster-wide/scheduled
 backups may select the namespace without being eligible. Unsealed, incomplete,
 expired, foreign-instance or incompatible legacy backups are never silently
 adopted. Listings do not claim application-level restore testing.

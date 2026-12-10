@@ -922,6 +922,7 @@ main() {
   validate
   create_bootstrap_archive
   preflight_manifest
+  install_phase=apply
   create_namespace_and_secrets
   resolve_api_key_revision
   render_manifest
@@ -930,5 +931,16 @@ main() {
 }
 
 if [[ "${HERMES_INSTALL_LIB_ONLY:-false}" != "true" ]]; then
+  install_phase=preflight
+  install_exit() {
+    local rc=$?
+    ((rc)) || return 0
+    if [[ $install_phase == apply ]]; then
+      printf '%s\n' 'Installation may be partially applied. As checkout owner, inspect the configured namespace with ./doctor.sh and kubectl -n NAMESPACE get pods,pvc. For an init failure inspect Pod init container status and private logs before considering another install. Do not delete PVCs or rerun to repair unknown state.' >&2
+    else
+      printf '%s\n' 'Installation stopped before cluster writes. As checkout owner, resolve the first reported prerequisite using docs/fresh-install.md; verify the private configuration and intended kubectl context before retrying.' >&2
+    fi
+  }
+  trap install_exit EXIT
   main "$@"
 fi

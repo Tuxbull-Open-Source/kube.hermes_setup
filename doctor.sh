@@ -15,16 +15,8 @@ fi
 ENV_FILE="${ENV_FILE:-$DEFAULT_ENV_FILE}"
 readonly DOCTOR_LIB_ONLY_FROM_PROCESS="${HERMES_DOCTOR_LIB_ONLY:-false}"
 parse_env_file() {
-  local key encoded value
-  while IFS=$'\t' read -r key encoded; do
-    [[ -n "$key" ]] || continue
-    # Diagnostic kubectl must keep the caller's native config selection.
-    # HOME also determines kubectl's default when KUBECONFIG is unset/empty.
-    [[ "$key" == KUBECONFIG || "$key" == HOME ]] && continue
-    value="$(printf '%s' "$encoded" | base64 -d)" || { printf 'ERROR: unable to decode environment setting %s\n' "$key" >&2; exit 1; }
-    printf -v "$key" '%s' "$value"
-    export "$key"
-  done < <(python3 - "$ENV_FILE" <<'PY'
+  local key encoded value parsed
+  if ! parsed=$(python3 - "$ENV_FILE" <<'PY'
 import base64, shlex, sys
 path = sys.argv[1]
 try:
@@ -48,7 +40,19 @@ try:
 except OSError as exc:
     raise SystemExit(f"unable to read environment file: {exc}")
 PY
-  )
+  ); then
+    printf 'As checkout owner, correct the reported line in %s privately before retrying. No Kubernetes command was run.\n' "$ENV_FILE" >&2
+    return 1
+  fi
+  while IFS=$'\t' read -r key encoded; do
+    [[ -n "$key" ]] || continue
+    # Diagnostic kubectl must keep the caller's native config selection.
+    # HOME also determines kubectl's default when KUBECONFIG is unset/empty.
+    [[ "$key" == KUBECONFIG || "$key" == HOME ]] && continue
+    value="$(printf '%s' "$encoded" | base64 -d)" || { printf 'ERROR: unable to decode environment setting %s\n' "$key" >&2; exit 1; }
+    printf -v "$key" '%s' "$value"
+    export "$key"
+  done <<< "$parsed"
 }
 [[ -f "$ENV_FILE" ]] && { command -v python3 >/dev/null 2>&1 || { printf 'ERROR: Missing required command: python3\n' >&2; exit 1; }; command -v base64 >/dev/null 2>&1 || { printf 'ERROR: Missing required command: base64\n' >&2; exit 1; }; parse_env_file; }
 HERMES_BOOTSTRAP_PROFILE="${HERMES_BOOTSTRAP_PROFILE-personal-assistant}"
@@ -174,7 +178,7 @@ for item in document["spec"]["template"]["spec"]["containers"][0].get("env", [])
     if item.get("name") == name:
         print(item.get("value", ""), end="")
         break
-' || true)"
+' 2>/dev/null)" || { fail "unable to observe $deployment $name; verify read access before diagnosing configuration drift"; return; }
   if [[ "$actual" == "$expected" ]]; then
     ok "$deployment $name matches configured auth mode"
   else
@@ -192,7 +196,7 @@ except Exception:
     raise SystemExit(1)
 name = os.environ["ENV_NAME"]
 print("yes" if any(item.get("name") == name for item in document["spec"]["template"]["spec"]["containers"][0].get("env", [])) else "no")
-' || true)"
+' 2>/dev/null)" || { fail "unable to observe $deployment $name; verify read access before diagnosing configuration drift"; return; }
   [[ "$present" == no ]] && ok "$deployment omits $name" || fail "$deployment unexpectedly contains $name"
 }
 
@@ -273,10 +277,10 @@ check_api_key_convergence() {
   [[ "$expected_revision" =~ ^[A-Za-z0-9._:-]+$ ]] || { fail "API server key Secret revision missing or unreadable"; return; }
 
   for app in $(enabled_apps); do
-    template_revision="$(kubectl -n "$HERMES_NAMESPACE" get deployment "$app" -o 'go-template={{ index .spec.template.metadata.annotations "kube-hermes-setup.example.com/api-key-revision" }}' 2>/dev/null || true)"
-    pod="$(kubectl -n "$HERMES_NAMESPACE" get pods -l app="$app" --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || true)"
+    template_revision="$(kubectl -n "$HERMES_NAMESPACE" get deployment "$app" -o 'go-template={{ index .spec.template.metadata.annotations "kube-hermes-setup.example.com/api-key-revision" }}' 2>/dev/null)" || { fail "$app API key revision check unavailable; verify resource read access"; continue; }
+    pod="$(kubectl -n "$HERMES_NAMESPACE" get pods -l app="$app" --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.name}' 2>/dev/null)" || { fail "$app API key revision check unavailable; verify resource read access"; continue; }
     [[ -n "$pod" ]] || { fail "no running $app pod for API key revision check"; continue; }
-    pod_revision="$(kubectl -n "$HERMES_NAMESPACE" get pod "$pod" -o 'go-template={{ index .metadata.annotations "kube-hermes-setup.example.com/api-key-revision" }}' 2>/dev/null || true)"
+    pod_revision="$(kubectl -n "$HERMES_NAMESPACE" get pod "$pod" -o 'go-template={{ index .metadata.annotations "kube-hermes-setup.example.com/api-key-revision" }}' 2>/dev/null)" || { fail "$app API key revision check unavailable; verify resource read access"; continue; }
 
     revision_matches=true
     if [[ "$template_revision" != "$expected_revision" ]]; then
@@ -295,18 +299,25 @@ check_api_key_convergence() {
       [ -x "$PY" ] || PY=/app/venv/bin/python
       "$PY" -c '\''
 import os
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 value = os.environ.get("API_SERVER_KEY", os.environ.get("HERMES_API_KEY", ""))
 url = os.environ.get("HERMES_API_URL", os.environ.get("GATEWAY_HEALTH_URL", "http://hermes-agent:8642")).rstrip("/") + "/health/detailed"
 request = Request(url, headers={"Authorization": f"Bearer {value}"})
-with urlopen(request, timeout=10) as response:
-    if response.status != 200:
-        raise SystemExit(f"health endpoint returned HTTP {response.status}")
-print("ok")
+try:
+    with urlopen(request, timeout=10) as response:
+        if response.status != 200:
+            raise SystemExit(f"health endpoint returned HTTP {response.status}")
+    print("ok")
+except HTTPError as exc:
+    if exc.code not in (401, 403): raise
+    print("denied")
 '\''
     ' 2>/dev/null || true)"
     if [[ "$runtime_health" == ok ]]; then
       ok "$app internal API bearer authentication succeeds"
+    elif [[ $runtime_health != denied ]]; then
+      fail "$app authentication probe unavailable. Check Pod exec and service reachability; this is not evidence of key drift."
     elif [[ "$HERMES_AUTH_MODE" == external-oidc ]]; then
       fail "$app internal API bearer authentication failed; external OIDC protects user login and does not replace the internal API key"
     else
@@ -406,8 +417,12 @@ check_persistent_browser_cdp() {
 
 check_browser_secret_pair() {
   local cdp browser_token token
-  cdp="$(kubectl -n "$HERMES_NAMESPACE" get secret hermes-browser-cdp -o jsonpath='{.data.BROWSER_CDP_URL}' 2>/dev/null | base64 -d 2>/dev/null || true)"
-  browser_token="$(kubectl -n "$HERMES_NAMESPACE" get secret hermes-browser-token -o jsonpath='{.data.token}' 2>/dev/null | base64 -d 2>/dev/null || true)"
+  if ! cdp="$(kubectl -n "$HERMES_NAMESPACE" get secret hermes-browser-cdp -o jsonpath='{.data.BROWSER_CDP_URL}' 2>/dev/null | base64 -d 2>/dev/null)" ||
+     ! browser_token="$(kubectl -n "$HERMES_NAMESPACE" get secret hermes-browser-token -o jsonpath='{.data.token}' 2>/dev/null | base64 -d 2>/dev/null)"; then
+    BROWSER_CDP_SECRET_URL=''; BROWSER_CDP_SECRET_TOKEN=''
+    fail 'Browserless check could not read or decode the Secret pair. Verify read access in this context; do not rotate credentials.'
+    return 1
+  fi
   token="${cdp#ws://hermes-browser:3000/chromium?token=}"
   if [[ "$cdp" == ws://hermes-browser:3000/chromium\?token=* && -n "$token" && "$token" != "$cdp" && \
         "$token" =~ ^[A-Za-z0-9._:/=@-]+$ && "$browser_token" == "$token" ]]; then
@@ -779,5 +794,10 @@ main() {
   printf '\nAll mandatory checks passed.\n'
 }
 if [[ "$DOCTOR_LIB_ONLY_FROM_PROCESS" != true ]]; then
+  doctor_exit() {
+    local rc=$?
+    ((rc == 0)) || printf '%s\n' 'As checkout owner, resolve the first failed check in this same Kubernetes context; see docs/troubleshooting.md. Rerun ./doctor.sh to verify. Do not rotate credentials or rerun the installer on a diagnostic failure alone.' >&2
+  }
+  trap doctor_exit EXIT
   main "$@"
 fi

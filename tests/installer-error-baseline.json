@@ -1,0 +1,159 @@
+{
+  "configure.sh": {
+    "sites": {
+      "call; potential propagation": 2,
+      "diagnostic expression": 58,
+      "diagnostic or status": 127,
+      "guard or diagnostic": 1,
+      "shell command; potential propagation": 255
+    },
+    "source_sha256": "fe4688711e5b5251bd1b9a6e128f6693dba8ba03190dd864c03e8e3925d75179"
+  },
+  "doctor.sh": {
+    "sites": {
+      "call; potential propagation": 79,
+      "diagnostic expression": 35,
+      "diagnostic or status": 131,
+      "dynamic program boundary": 1,
+      "exception boundary": 6,
+      "explicit error": 15,
+      "guard or diagnostic": 10,
+      "shell command; potential propagation": 308
+    },
+    "source_sha256": "c494efdac3972ae0642227d62bf42410f422eb483186060575ba755e67982955"
+  },
+  "install.sh": {
+    "sites": {
+      "call; potential propagation": 66,
+      "diagnostic expression": 28,
+      "diagnostic or status": 138,
+      "exception boundary": 3,
+      "explicit error": 17,
+      "guard or diagnostic": 3,
+      "shell command; potential propagation": 204
+    },
+    "source_sha256": "b5d5743a8c0017de10d9af38b46bf9bc6b6c4641ac6eaf9662e301565f84b392"
+  },
+  "maintenance.sh": {
+    "sites": {
+      "call; potential propagation": 116,
+      "diagnostic expression": 81,
+      "diagnostic or status": 220,
+      "dynamic program boundary": 4,
+      "exception boundary": 5,
+      "explicit error": 17,
+      "guard or diagnostic": 8,
+      "shell command; potential propagation": 311
+    },
+    "source_sha256": "479ad44061f2e0b6ef0d8edbd028f162a201656d9e76b2f05aae3d91301da37c"
+  },
+  "manifests/hermes.yaml.tpl": {
+    "sites": {
+      "diagnostic expression": 61,
+      "diagnostic or status": 155,
+      "shell command; potential propagation": 469
+    },
+    "source_sha256": "755db141e251f24f691f803e9a329f3e123022ababe4ee39967194a57448ddd3"
+  },
+  "provision-host.sh": {
+    "sites": {
+      "diagnostic expression": 17,
+      "diagnostic or status": 26,
+      "shell command; potential propagation": 13
+    },
+    "source_sha256": "29d10f073cb25ff46bbbcecc14629d330566708b77f8a7ca6284ac987b7f365e"
+  },
+  "scripts/host_maintenance.py": {
+    "sites": {
+      "call; potential propagation": 492,
+      "diagnostic expression": 9,
+      "exception boundary": 13,
+      "explicit error": 9,
+      "guard or diagnostic": 89
+    },
+    "source_sha256": "2033a076fa828aafda7dbec8bea96fac01df3cb574144304ee5c63e95d5bc8d1"
+  },
+  "scripts/isolated_manifest.py": {
+    "sites": {
+      "call; potential propagation": 68,
+      "diagnostic expression": 16,
+      "explicit error": 16
+    },
+    "source_sha256": "761cd6e8ebe513f58b93579c58d3b06fb120e2b864c1c2670b5082e1673ad543"
+  },
+  "scripts/maintenance_preflight.py": {
+    "sites": {
+      "call; potential propagation": 38,
+      "diagnostic expression": 11,
+      "exception boundary": 4,
+      "explicit error": 11,
+      "guard or diagnostic": 7
+    },
+    "source_sha256": "c76b1bbfcbc740ed11d335349f28397e47a6c29340981c0b0c4e34b197f57bae"
+  },
+  "scripts/maintenance_setup.sh": {
+    "sites": {
+      "diagnostic expression": 20,
+      "diagnostic or status": 37,
+      "shell command; potential propagation": 45
+    },
+    "source_sha256": "589145562a89f1b32adb68639989d1a72c1b8c934b4e03c755b4f3f5ed02e876"
+  },
+  "scripts/prepare_requirements.py": {
+    "sites": {
+      "call; potential propagation": 19,
+      "diagnostic expression": 2,
+      "explicit error": 2
+    },
+    "source_sha256": "456258339c706390871718ed97be66510aa87f8153481da09d6e5c1ebee40691"
+  },
+  "scripts/provision_host.py": {
+    "sites": {
+      "call; potential propagation": 293,
+      "diagnostic expression": 2,
+      "exception boundary": 2,
+      "explicit error": 2,
+      "guard or diagnostic": 55
+    },
+    "source_sha256": "1bdcddb2cf1d4b481edf3d9c19f3a298150818a869ac664dcd7817f713d34aeb"
+  },
+  "scripts/release_check.py": {
+    "sites": {
+      "call; potential propagation": 40,
+      "diagnostic expression": 5,
+      "exception boundary": 1,
+      "explicit error": 4,
+      "guard or diagnostic": 3
+    },
+    "source_sha256": "eed345b311af47694ec4a9dbc66ee05cd8a76262f393ba3ddd9541e44e7f3365"
+  },
+  "scripts/render_template.py": {
+    "sites": {
+      "call; potential propagation": 68,
+      "diagnostic expression": 4,
+      "explicit error": 4,
+      "guard or diagnostic": 4
+    },
+    "source_sha256": "366e3fe12966f6fa29de3897f8956609e9e3f1101093ece9729714fbed9a5cae"
+  },
+  "scripts/stable_images.py": {
+    "sites": {
+      "call; potential propagation": 55,
+      "diagnostic expression": 10,
+      "exception boundary": 4,
+      "explicit error": 10,
+      "guard or diagnostic": 1
+    },
+    "source_sha256": "0985b7f1f58b8517887bcd7e79e5eef2623e13ebd025ab1371a5e277ff723122"
+  },
+  "scripts/velero_recovery.py": {
+    "sites": {
+      "call; potential propagation": 499,
+      "diagnostic expression": 10,
+      "exception boundary": 12,
+      "explicit error": 10,
+      "guard or diagnostic": 74
+    },
+    "source_sha256": "254defb57c3e41fd8d0ed1b6d44044d61233f669c232e498f39b56e3553d6077"
+  }
+}

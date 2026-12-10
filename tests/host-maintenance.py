@@ -109,6 +109,13 @@ class Contract(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn(b'not supported', result.stderr)
 
+    def test_planner_release_failure_names_stage_and_component_without_raw_error(self):
+        with patch.object(stable, 'fetch', side_effect=OSError('private transport details')):
+            with self.assertRaisesRegex(ValueError, 'HERMES_AGENT_IMAGE.*publisher') as failure:
+                stable.resolve()
+        self.assertTrue(failure.exception.public_safe)
+        self.assertNotIn('private transport', str(failure.exception))
+
     def test_prerelease(self):
         for record in [{'tag_name': 'v1.2.3', 'prerelease': True}, {'tag_name': 'experimental-v1.2.3'}, {'tag_name': 'v1.2.3-rc.1'}, {'tag_name': 'v1.2.3', 'draft': True}]:
             with self.assertRaises(ValueError):

@@ -405,6 +405,21 @@ class RecoveryTests(unittest.TestCase):
                 self.assertEqual(row['eligible'], phase == 'Completed')
                 self.assertEqual(row['completedFilesystemVolumes'], 2)
 
+    def test_unavailable_evidence_is_not_an_ineligible_backup(self):
+        name, _ = self.backup()
+        original = self.b._get
+        def get(kind, *args):
+            if kind == 'backups.velero.io':
+                # Exercise the native subprocess error conversion at an observation boundary.
+                with patch.object(r.subprocess, 'run', side_effect=OSError()):
+                    return r.RecoveryBackend._run(self.b, ['kubectl'])
+            return original(kind, *args)
+        with patch.object(self.b, '_get', side_effect=get):
+            row = self.b.list_backups(self.ns)[0]
+        self.assertEqual(row['name'], name)
+        self.assertIsNone(row['eligible'])
+        self.assertEqual(row['eligibilityState'], 'unverified')
+
     def test_safe_listing_does_not_export_metadata(self):
         self.backup()
         result = self.b.list_backups(self.ns)
@@ -444,6 +459,12 @@ class RecoveryTests(unittest.TestCase):
         self.b.fail_backup = True
         with self.assertRaises(r.RecoveryError): self.b.restore(name, self.ns, self.folder / 'restore')
         self.assertFalse(self.b.deleted)
+        state = json.loads((self.folder / 'restore/restore-failure.json').read_text())
+        self.assertEqual(state['stage'], 'capturing-safety')
+        self.assertEqual(state['lastObservedWriters'], 'stopped at safety capture')
+        self.assertFalse(state['namespaceDeletionAttempted'])
+        self.assertIsNone(state['safetyBackup'])
+        self.assertTrue(state['attemptedSafetyBackup'].startswith('hermes-safety-'))
 
     def test_unhealthy_restore_captures_safety_without_resuming_failed_app(self):
         name, _ = self.backup()
@@ -528,6 +549,13 @@ class RecoveryTests(unittest.TestCase):
                     self.b.restore(name, self.ns, self.folder / 'restore')
                 self.assertFalse(self.b.deleted)
                 self.assertFalse(self.b.restores)
+                state = json.loads((self.folder / 'restore/restore-failure.json').read_text())
+                self.assertEqual(state['stage'], 'rechecking-target' if failure == 'expired-target' else 'pre-delete-checks')
+                self.assertEqual(state['lastObservedWriters'], 'stopped at safety capture' if failure == 'expired-target' else 'nonzero replicas before deletion')
+                self.assertFalse(state['namespaceDeletionAttempted'])
+                self.assertTrue(state['manualRecoveryRequired'])
+                self.assertEqual(state, json.loads((self.folder / 'restore/restore-state.json').read_text()))
+                self.assertEqual(state['safetyBackup'], next(k for k in self.b.backups if k != name))
 
     def test_subprocess_failures_do_not_leak_output(self):
         b = r.RecoveryBackend(BINDING)

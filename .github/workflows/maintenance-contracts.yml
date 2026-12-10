@@ -34,6 +34,12 @@ jobs:
           python tests/velero-recovery.py
           python tests/maintenance-bootstrap.py
           python tests/maintenance-contract.py
+          python tests/enrollment-journey.py
+          python tests/atomic-config.py
+          python tests/installer-errors.py
+          uv run --python 3.12 --script tools/installer_error_inventory.py --check
+          bash tests/api-key-convergence.sh
+          bash tests/browser-cdp-convergence.sh
           python tests/doctor-native.py
           python tests/doctor-internal-health.py
           bash tests/auth-mode-doctor.sh

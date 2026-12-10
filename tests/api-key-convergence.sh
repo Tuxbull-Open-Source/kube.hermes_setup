@@ -111,6 +111,11 @@ start = script.index('upsert_runtime_env() {')
 marker = 'if [ -n "$BROWSER_CDP_URL" ]; then\n  sync_profile_runtime_env BROWSER_CDP_URL "$BROWSER_CDP_URL"\nfi'
 end = script.index(marker, start) + len(marker)
 snippet = script[start:end].replace('/opt/data', shlex.quote(runtime_home))
+# The production ownership contract is asserted above. This snippet runs as the
+# unprivileged test runner; its temporary files must retain the fixture owner.
+ownership = 'chown 10000:10000 "$tmp_env"'
+assert snippet.count(ownership) == 2
+snippet = snippet.replace(ownership, 'chown --reference=' + shlex.quote(runtime_home) + ' "$tmp_env"')
 open(output, 'w').write('set -eu\n' + snippet + '\n')
 PY
 API_SERVER_KEY="$api_key" BROWSER_CDP_URL='ws://hermes-browser:3000/chromium?token=test-browser-token' \
@@ -246,6 +251,7 @@ case "${1:-} ${2:-}" in
     [[ "$payload" == *'/health/detailed'* && "$payload" == *'Authorization'* && "$payload" == *'print("ok")'* ]] || {
       printf 'exec payload does not validate authenticated health\n' >&2; exit 2;
     }
+    [[ "$app" != "${FAKE_DENIED_EXEC:-}" ]] || exit 17
     key="${FAKE_API_KEY:?}"
     [[ "$app" != "${FAKE_RUNTIME_DRIFT_APP:-}" ]] || key=wrong-api-key
     case "$app" in
@@ -292,6 +298,9 @@ done
 grep -Fq 'fail_count=0' <<<"$healthy_output"
 ! grep -Fq "$api_key" <<<"$healthy_output"
 
+unobserved="$(run_doctor_check env FAKE_DENIED_EXEC=hermes-webui)"
+grep -Fq 'hermes-webui authentication probe unavailable' <<<"$unobserved"
+! grep -Fq 'bearer authentication failed' <<<"$unobserved"
 drift_output="$(run_doctor_check env FAKE_RUNTIME_DRIFT_APP=hermes-webui)"
 grep -Fq 'hermes-webui internal API bearer authentication failed; external OIDC protects user login and does not replace the internal API key' <<<"$drift_output"
 grep -Fq 'fail_count=1' <<<"$drift_output"
