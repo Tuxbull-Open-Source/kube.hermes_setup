@@ -29,46 +29,7 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OB
 rev=$(git --no-replace-objects -C "$ROOT_DIR" rev-parse HEAD)
 [[ $rev =~ ^[a-f0-9]{40}$ ]] || fail 'Expected an exact upstream Git commit.'
 [[ -z $(git --no-replace-objects -C "$ROOT_DIR" -c core.fsmonitor=false status --porcelain --untracked-files=no) ]] || fail 'Tracked checkout changes must be reviewed and committed first.'
-namespace=$(python3 - "$ROOT_DIR" "${credential[1]:-}" <<'PY'
-import re, shlex, sys
-from pathlib import Path
-root = Path(sys.argv[1])
-paths = [p for p in (root / 'hermes.env', root / 'current_config/hermes.env') if p.exists() or p.is_symlink()]
-if not paths:
-    sys.exit('No checkout configuration found. Run ./configure.sh --no-install as the checkout owner, then retry setup.')
-try:
-    if len(paths) != 1 or paths[0].resolve() != paths[0] or not paths[0].is_file():
-        raise ValueError()
-    fields = [shlex.split(line, comments=True) for line in paths[0].read_text().splitlines()]
-    names = [words[0].partition('=')[2] for words in fields
-             if len(words) == 1 and words[0].startswith('HERMES_NAMESPACE=')]
-    if len(names) != 1 or not re.fullmatch(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?', names[0]):
-        raise ValueError()
-except PermissionError:
-    sys.exit('Checkout configuration is not readable. Ask the checkout owner to verify file and directory permissions. Do not run setup as root.')
-except (OSError, ValueError):
-    sys.exit('Require exactly one regular checkout configuration with an explicit namespace; run configure.sh or review the saved config.')
-stores = [words[0].partition('=')[2] for words in fields
-          if len(words) == 1 and words[0].startswith('HERMES_VELERO_STORAGE_LOCATION=')]
-if len(stores) != 1 or not re.fullmatch(r'[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?', stores[0]):
-    sys.exit('Set HERMES_VELERO_STORAGE_LOCATION to an existing writable Velero location in the checkout configuration first.')
-paths = [words[0].partition('=')[2] for words in fields
-         if len(words) == 1 and words[0].startswith('KUBECONFIG=')]
-if len(paths) > 1 or (paths and paths[0] and not paths[0].startswith('/')):
-    sys.exit('Review KUBECONFIG in the checkout configuration: use one approved absolute path.')
-if sys.argv[2] and paths and paths[0] and paths[0] != sys.argv[2]:
-    sys.exit('Worker path conflicts with checkout configuration. To use the configured path, omit --kubeconfig:\n  ./maintenance.sh setup')
-if not sys.argv[2]:
-    if len(paths) != 1 or not paths[0].startswith('/'):
-        print('ERROR: Choose a protected kubeconfig for the host worker before setup.\n'
-              'Ask your administrator for its absolute path. On a K3s lab, only if they approve '
-              'the native cluster-admin credential, run:\n'
-              '  ./maintenance.sh setup --kubeconfig /etc/rancher/k3s/k3s.yaml\n'
-              'Setup does not use your interactive kubeconfig automatically.', file=sys.stderr)
-        sys.exit(2)
-print(names[0])
-PY
-)
+namespace=$(python3 "$ROOT_DIR/scripts/maintenance_preflight.py" "$ROOT_DIR" setup "${credential[1]:-}")
 printf 'Target namespace: %s\nCheckout revision: %s\n' "$namespace" "$rev"
 
 admin_handoff() {
@@ -99,6 +60,10 @@ check_dir /srv/backup
 for f in / /srv/backup; do
   df -P "$f" | awk 'NR==2 { gsub(/%/, "", $5); ok=($5<90) } END { exit !ok }'
 done
+if [[ -x $p && -d /usr/local/lib/hermes-maintenance/$rev ]]; then
+  printf '%s\n' 'Revision directory already staged; not staging again. Administrator: verify its review receipt, the approved worker file and protected enrollment paths before the owner retries setup.' >&2
+  exit 2
+fi
 stage=$(mktemp -d /root/hermes-maintenance-setup.XXXXXXXX)
 trap 'rm -rf -- "$stage"' EXIT
 g=/usr/bin/git
@@ -144,8 +109,7 @@ if enrollment=$(./provision-host.sh --revision "$rev" "${credential[@]}" 2>&1); 
 else
   printf '%s\n' "$enrollment" >&2
   if [[ $enrollment == *'FileNotFoundError; enrollment failed (details suppressed)'* ]]; then
-    printf '%s\n' 'If the commit is already staged, ask the administrator to check the other protected enrollment paths.' >&2
-    admin_handoff 'A required enrollment file was not found. Only stage this revision if it has not already been staged.'
+    admin_handoff 'The provisioner reported a missing file, not which file. This command checks for an existing revision before staging.'
   fi
   case "$enrollment" in
     *'Host command failed; no raw output disclosed'*)
@@ -155,6 +119,11 @@ else
   esac
   exit 1
 fi
-./maintenance.sh status
-./maintenance.sh list-backups
+for check in status list-backups; do
+  ./maintenance.sh "$check" || {
+    rc=$?
+    printf 'Enrollment succeeded; %s verification failed. After resolving the reported problem, retry as checkout owner: ./maintenance.sh %s\n' "$check" "$check" >&2
+    exit "$rc"
+  }
+done
 printf 'Maintenance setup verified for namespace %s. No backup or rollout started.\n' "$namespace"

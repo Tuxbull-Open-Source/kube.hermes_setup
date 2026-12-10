@@ -16,8 +16,8 @@ shared volumes, profiles, and tools.
 
 The repository is template-driven. Deployment-specific configuration, credentials, OAuth state, kubeconfigs, rendered artifacts, and backups must remain outside Git.
 
-**Installer version: 3.0.7** (see [`VERSION`](VERSION) and the
-[release notes](CHANGELOG.md#v307)). Run `./maintenance.sh` to check registration
+**Installer version: 3.0.8** (see [`VERSION`](VERSION) and the
+[release notes](CHANGELOG.md#v308)). Run `./maintenance.sh` to check registration
 without a password prompt, or `./maintenance.sh --help` for help only.
 The [3.0.0 release](CHANGELOG.md#v300---2026-12-02) removed
 `maintain.sh`; use `maintenance.sh` instead. There is no compatibility wrapper or
@@ -164,6 +164,8 @@ for additive allows. See [isolation limits](docs/host-maintenance.md#qualificati
 
 ### Setting up backup and restore
 
+For a new deployment, follow the [fresh install guide](docs/fresh-install.md) through installation and diagnostics first. For an existing deployment, **do not reinstall** to fix registration. From its configured checkout run `./maintenance.sh status`; follow the next step it prints.
+
 Installing Hermes or pulling this repository does **not** enable host backup and
 restore. Select an available, writable `HERMES_VELERO_STORAGE_LOCATION` in the
 checkout configuration. Then, as the checkout owner, run:
@@ -183,9 +185,10 @@ it enrolls this checkout and verifies `status` and `list-backups`. Confirm both
 report the intended namespace. Setup does not start a backup or restart Pods.
 
 If `status` says **Workload status only**, it has not verified host maintenance.
-After updating the checkout, rerun setup to align the binding; Git alone does not
-do that. See the [complete fresh install guide](docs/fresh-install.md) and
+A healthy workload can still be enrolled at an older revision. If status reports a revision mismatch, confirm the update was intended and rerun setup to align the binding; Git alone does not do that. If the cluster, namespace, PVC identity or configuration differs unexpectedly, stop and reconcile it with the administrator instead. See the [complete fresh install guide](docs/fresh-install.md) and
 [administrator trust boundary](docs/host-maintenance.md#administrator-provisioning-and-trust-boundary).
+
+For an existing installation with addons or tag-only images, see [qualify an existing installation](docs/host-maintenance.md#qualify-an-existing-installation) before upgrade or restore. `./maintenance.sh review-pins` prints exact-version candidates; it never edits installer inputs.
 
 **Recovery warning:** upgrade uses a fresh eligible operator-owned Velero cold
 backup. There is no automatic rollback, data rewind, or blind retry after failure.

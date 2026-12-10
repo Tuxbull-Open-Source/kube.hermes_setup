@@ -11,40 +11,33 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HOST_HELPER=/usr/local/libexec/hermes-maintenance-v3.py
 
 host_setup_hint() {
-  local configs=() file
-  for file in "$ROOT_DIR/hermes.env" "$ROOT_DIR/current_config/hermes.env"; do
-    if [[ -e $file || -L $file ]]; then configs+=("$file"); fi
-  done
-  if ((${#configs[@]} == 0)); then
-    printf '%s\n' 'No checkout configuration found. As the checkout owner, run:' '  ./configure.sh --no-install' 'Then run ./maintenance.sh setup with the approved worker kubeconfig.' >&2
-  elif ((${#configs[@]} != 1)) || [[ ! -f ${configs[0]} || ! -r ${configs[0]} || -L ${configs[0]} ]]; then
-    printf '%s\n' 'Cannot select one readable regular checkout configuration. Review hermes.env and current_config/hermes.env with the checkout owner; do not run setup as root.' >&2
-  elif python3 - "${configs[0]}" <<'PY'
-import shlex, sys
-try:
-    with open(sys.argv[1]) as f:
-        fields = [shlex.split(line, comments=True) for line in f]
-    paths = [w[0][len('KUBECONFIG='):] for w in fields if len(w)==1 and w[0].startswith('KUBECONFIG=')]
-except (ValueError, OSError):
-    sys.exit(2)
-sys.exit(0 if len(paths)==1 and paths[0].startswith('/') else 1)
-PY
-  then
-    printf '%s\n' 'Use the worker kubeconfig already set in the checkout. Run as the checkout owner:' '  ./maintenance.sh setup' >&2
-  else
-    printf '%s\n' 'No usable configured worker kubeconfig found. Ask the administrator for its approved absolute path; substitute it for PROTECTED_PATH:' '  ./maintenance.sh setup --kubeconfig PROTECTED_PATH' >&2
-  fi
-  printf '%s\n' 'After setup succeeds, verify with ./maintenance.sh status and ./maintenance.sh list-backups.' 'See docs/host-maintenance.md#administrator-provisioning-and-trust-boundary.' >&2
+  python3 "$ROOT_DIR/scripts/maintenance_preflight.py" "$ROOT_DIR" hint '' || :
+  printf '%s\n' 'See docs/host-maintenance.md#administrator-provisioning-and-trust-boundary.' >&2
 }
 
 # Keep helper stdout and exit status; only add advice for identified failures.
 host_run() {
   local msg rc=0
   { msg=$(LC_ALL=C /usr/bin/sudo "$@" 2>&1 >&3) || rc=$?; } 3>&1
+  # Installed v3 helpers predate setup. Replace only their obsolete advice;
+  # keep the reason, other diagnostics, stdout and the original exit status.
+  if ((rc)); then
+    msg=${msg/'; have an administrator stage the reviewed revision, then run ./provision-host.sh'/}
+  fi
   [[ -z $msg ]] || printf '%s\n' "$msg" >&2
   if ((rc)); then
     case "$msg" in
       *'re-enroll this checkout'*|*'not enrolled for host maintenance'*|*'missing or ambiguous configuration'*) host_setup_hint ;;
+      *'Cluster identity mismatch'*|*'Namespace UID differs'*|*'PVC identity mismatch'*|*'differs from protected target'*|*'differs from reviewed protected snapshot'*)
+        printf '%s\n' 'Stop. As checkout owner, review the target and configuration with the administrator against the protected binding. Do not re-enroll to clear unexplained drift.' >&2 ;;
+      *'Upgrade requires explicit disabled bootstrap'*|*'Upgrade must not replace addon packages'*)
+        printf '%s\n' 'This is an image-only upgrade. Keep ordinary installer settings intact unless an explicit configuration conversion has been reviewed. As checkout owner, review docs/host-maintenance.md#qualify-an-existing-installation before planning.' >&2 ;;
+      *'Restore requires reviewed image pins'*)
+        printf '%s\n' 'As checkout owner, print candidate digests for comparison with the backup workload (no changes):' '  ./maintenance.sh review-pins --restore' >&2 ;;
+      *'ValueError; inspect protected logs'*|*'All selected images require immutable digest pins'*)
+        if [[ ${*: -1} == plan || ${*: -1} == render ]]; then
+          printf '%s\n' 'The plan was not verified. Check the exact configured publisher versions without edits:' '  ./maintenance.sh review-pins' >&2
+        fi ;;
       *'a password is required'*|*'a terminal is required'*)
         printf '%s\n' 'sudo needs authentication. In an interactive host terminal run ./maintenance.sh status. If it is denied, check sudo -l with your administrator.' >&2 ;;
       *'Command failed: kubectl'*)
@@ -56,9 +49,40 @@ host_run() {
   return "$rc"
 }
 
+# A healthy workload can still be registered against an older installer commit.
+# Compare the trusted helper's status record as the owner, never run Git as root.
+host_status() {
+  local report rc=0 line enrolled='' head
+  report=$(host_run "$@") || rc=$?
+  [[ -z $report ]] || printf '%s\n' "$report"
+  ((rc == 0)) || return "$rc"
+  while IFS= read -r line; do
+    if [[ $line =~ ^source_revision:\ \'?([a-f0-9]{40})\'?$ ]]; then enrolled=${BASH_REMATCH[1]}; fi
+  done <<< "$report"
+  if [[ -z $enrolled ]]; then
+    printf '%s\n' 'Cannot verify the enrolled revision from host status. Ask the administrator to inspect the protected helper and binding.' >&2
+    return 1
+  fi
+  head=$(unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
+         git --no-replace-objects -C "$ROOT_DIR" rev-parse --verify HEAD) || {
+    printf '%s\n' 'Cannot verify the checkout revision. Run status from a reviewed Git checkout.' >&2
+    return 1
+  }
+  if [[ $enrolled != "$head" ]]; then
+    printf '%s\n' 'The checkout revision differs from the enrolled revision. Confirm this update was intended before refreshing enrollment.' >&2
+    host_setup_hint
+    return 1
+  fi
+}
+
 # One checkout owns one configured namespace. Never select a second target.
 case "${1:-}" in
   setup) shift; exec bash "$ROOT_DIR/scripts/maintenance_setup.sh" "$@" ;;
+  review-pins)
+    mode=pins
+    if [[ $# == 2 && $2 == --restore ]]; then mode=restore-pins; shift; fi
+    [[ $# == 1 && -z ${ENV_FILE:-} ]] || { printf 'Usage: ./maintenance.sh review-pins [--restore] (checkout configuration only)\n' >&2; exit 2; }
+    exec python3 -B "$ROOT_DIR/scripts/maintenance_preflight.py" "$ROOT_DIR" "$mode" '' ;;
   check-release) shift; exec python3 "$ROOT_DIR/scripts/release_check.py" "$@" ;;
   --instance) printf 'Instance selection is not supported; use this checkout configuration.\n' >&2; exit 2 ;;
   upgrade|plan|render|logs|backup|list-backups|restore)
@@ -96,10 +120,13 @@ case "${1:-}" in
   status)
     if [[ -x "$HOST_HELPER" ]]; then
       [[ -z "${ENV_FILE:-}" ]] || { printf 'Host maintenance uses the checkout configuration; ENV_FILE override is not supported.\n' >&2; exit 2; }
-      host_run "$HOST_HELPER" --checkout "$ROOT_DIR" "$@"; exit
+      host_status "$HOST_HELPER" --checkout "$ROOT_DIR" "$@"; exit
     fi
     printf 'Workload status only: the host maintenance helper is unavailable; backup/restore readiness is not verified.\n' >&2
-    host_setup_hint ;;
+    [[ -z ${ENV_FILE:-} ]] || { printf 'Status uses the checkout configuration; ENV_FILE override is not supported.\n' >&2; exit 2; }
+    namespace=$(python3 "$ROOT_DIR/scripts/maintenance_preflight.py" "$ROOT_DIR" workload '')
+    host_setup_hint
+    exec kubectl -n "$namespace" get pods,svc,ingress,networkpolicy -o wide ;;
 esac
 # Rotation input passed explicitly in the process environment must survive
 # sourcing an env file that intentionally keeps generated values blank.
@@ -207,6 +234,7 @@ usage() {
   cat <<'EOF'
 Usage:
   ./maintenance.sh check-release
+  ./maintenance.sh review-pins
   ./maintenance.sh setup --kubeconfig PROTECTED_PATH
   ./maintenance.sh status
   ./maintenance.sh restart
@@ -238,6 +266,8 @@ Host maintenance/recovery:
   Check
     status          Show maintenance status or labeled workload-only status.
     list-backups    List this checkout's backups and restore eligibility.
+    review-pins     Print stable pins for configured versions; no edits or rollout.
+    review-pins --restore  Registry digests only; compare to the checkpoint.
     check-release   Check GitHub for a newer release; change nothing.
 
   Back up or restore
@@ -1061,7 +1091,7 @@ if [[ "${HERMES_MAINTAIN_LIB_ONLY:-false}" != true ]]; then
         host_setup_hint
       else
         printf 'Checking host maintenance registration (read-only, no password prompt):\n' >&2
-        host_run -n "$HOST_HELPER" --checkout "$ROOT_DIR" status
+        host_status -n "$HOST_HELPER" --checkout "$ROOT_DIR" status
       fi ;;
     *) usage; fail "unknown command: $cmd" ;;
   esac
