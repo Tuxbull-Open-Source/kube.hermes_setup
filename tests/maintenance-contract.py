@@ -223,7 +223,9 @@ class MaintenanceContract(unittest.TestCase):
         self.assertIn('Do not re-enroll', mismatch.stderr)
         self.assertNotIn('./maintenance.sh setup', mismatch.stderr)
         unknown = run('status', failure='ERROR: cannot identify cluster')
-        self.assertEqual(unknown.stderr, 'ERROR: cannot identify cluster\n')
+        self.assertIn('ERROR: cannot identify cluster', unknown.stderr)
+        self.assertIn('administrator', unknown.stderr)
+        self.assertNotIn('./maintenance.sh setup', unknown.stderr)
 
     def test_backup_launch_keeps_one_shot_hint_and_adds_watch_on_stderr(self):
         op = 'checkout-' + 'a' * 24 + '-' + 'b' * 12

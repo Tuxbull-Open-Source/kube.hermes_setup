@@ -405,6 +405,21 @@ class RecoveryTests(unittest.TestCase):
                 self.assertEqual(row['eligible'], phase == 'Completed')
                 self.assertEqual(row['completedFilesystemVolumes'], 2)
 
+    def test_unavailable_evidence_is_not_an_ineligible_backup(self):
+        name, _ = self.backup()
+        original = self.b._get
+        def get(kind, *args):
+            if kind == 'backups.velero.io':
+                # Exercise the native subprocess error conversion at an observation boundary.
+                with patch.object(r.subprocess, 'run', side_effect=OSError()):
+                    return r.RecoveryBackend._run(self.b, ['kubectl'])
+            return original(kind, *args)
+        with patch.object(self.b, '_get', side_effect=get):
+            row = self.b.list_backups(self.ns)[0]
+        self.assertEqual(row['name'], name)
+        self.assertIsNone(row['eligible'])
+        self.assertEqual(row['eligibilityState'], 'unverified')
+
     def test_safe_listing_does_not_export_metadata(self):
         self.backup()
         result = self.b.list_backups(self.ns)

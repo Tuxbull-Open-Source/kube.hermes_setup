@@ -53,18 +53,37 @@ def digest(image):
     return image + '@' + calculated
 
 
+class PinError(ValueError):
+    public_safe = True  # Messages below contain only canonical key names, never remote diagnostics.
+
+
+def publisher_version(key, url):
+    try:
+        release = json.loads(fetch(url)[0])
+        version = stable(release)
+        return release, version
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        raise PinError(f'{key}: publisher release verification failed. Confirm the exact stable release before planning; no rollout started.') from None
+
+
+def registry_pin(key, image):
+    try:
+        return digest(image)
+    except (OSError, ValueError, TypeError, KeyError):
+        raise PinError(f'{key}: registry digest verification failed. Check registry access and the exact tag before planning; no rollout started.') from None
+
+
 def verify_selected(values):
     records = {}
     for key, (repo, image, prefix) in COMPONENTS.items():
         selected = values.get(key, '')
         match = re.fullmatch(re.escape(image) + r':(v?\d+\.\d+\.\d+)@sha256:[a-f0-9]{64}', selected)
         if not match:
-            raise ValueError('Selected image is not a pinned stable publisher image')
+            raise PinError(f'{key}: selected image is not a pinned stable publisher image. As checkout owner run ./maintenance.sh review-pins.')
         tag = 'v' + match[1].lstrip('v')
-        release = json.loads(fetch(f'https://api.github.com/repos/{repo}/releases/tags/{tag}')[0])
-        stable(release)
-        if digest(selected.split('@')[0]) != selected:
-            raise ValueError('Selected digest differs from publisher registry tag')
+        release, version = publisher_version(key, f'https://api.github.com/repos/{repo}/releases/tags/{tag}')
+        if version != tag.lstrip('v') or registry_pin(key, selected.split('@')[0]) != selected:
+            raise PinError(f'{key}: selected release or digest differs from publisher tag. Stop and investigate; do not overwrite the pin.')
         records[key] = {'image': selected, 'release': release['html_url'], 'tag': tag, 'prerelease': False}
     return records
 
@@ -73,11 +92,13 @@ def resolve():
     result = {}
     for key, (repo, image, prefix) in COMPONENTS.items():
         url = f'https://api.github.com/repos/{repo}/releases/latest'
-        release = json.loads(fetch(url)[0])
-        version = stable(release)
-        result[key] = {'image': digest(f'{image}:{prefix}{version}'), 'release': release['html_url'], 'tag': release['tag_name'], 'prerelease': False}
+        release, version = publisher_version(key, url)
+        result[key] = {'image': registry_pin(key, f'{image}:{prefix}{version}'), 'release': release['html_url'], 'tag': release['tag_name'], 'prerelease': False}
     return result
 
 
 if __name__ == '__main__':
-    print(json.dumps(resolve(), indent=2))
+    try:
+        print(json.dumps(resolve(), indent=2))
+    except PinError as exc:
+        raise SystemExit(str(exc)) from None

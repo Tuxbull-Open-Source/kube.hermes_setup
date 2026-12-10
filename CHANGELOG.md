@@ -6,6 +6,15 @@ All notable changes to this project are documented in this file.
 
 ## [v3.0.8]
 
+- Reject partially parsed configuration before doctor or maintenance accesses a
+  cluster. Installer errors distinguish preflight from possible partial apply;
+  diagnostic failures distinguish unavailable observations from credential drift.
+- Record restore stage before safety capture, preserve the last writer observation
+  on failure before namespace replacement, and distinguish unverified backups
+  from ineligible ones. No automatic replay or writer restart was added.
+- Add a [maintainer error inventory](docs/troubleshooting.md#maintainer-error-inventory-and-evidence)
+  for installer entry points, protected workers, shared libraries and init scripts.
+
 - Unenrolled maintenance commands now give one owner-side next step. Status
   and setup validate the same checkout configuration; fallback workload status
   uses the caller’s Kubernetes context and never guesses a target namespace.

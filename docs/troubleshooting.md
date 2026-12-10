@@ -1,5 +1,57 @@
 # Troubleshooting
 
+## Start with the failed stage
+
+| Where the failure occurred | Who acts next and what to verify |
+|---|---|
+| Wizard / render | The checkout owner checks the named field, private answers, paths and dependencies. Re-run the same wizard with `--no-install`, inspect its private output, and only then consider installing. Do not remove an ownership marker or create one to claim an existing directory. |
+| Install before cluster writes | The owner checks the selected cluster context, namespace, storage and configuration against the [fresh-install prerequisites](fresh-install.md). Local artifacts may have been written. |
+| Apply / rollout / init container | The cluster operator runs `kubectl -n NAMESPACE get pods,pvc` (substitute the configured namespace). Check the failing Pod's init status and private logs for the named container. Do not publish logs or Secret values. Do not delete PVCs or rerun installation until the partial state is understood. Verify enabled Deployments and `./doctor.sh`. |
+| Doctor or credential reconciliation | Verify the caller can read the resource or exec into the intended Pod. Failure to observe is not evidence that a Secret is wrong. If two Secrets actually disagree, stop: an administrator must identify the authoritative pair; don't rotate either to suppress the error. After an approved correction, rerun the same observation and application probe. |
+| Host staging / registration | Use `./maintenance.sh status` in the intended checkout. The checkout owner and administrator follow the [staging and enrollment procedure](host-maintenance.md#administrator-provisioning-and-trust-boundary); never run checkout code as root, borrow a binding, or weaken sudo policy. |
+| Plan or publisher verification | Check the named prerequisite. Run `./maintenance.sh review-pins` for the configured versions; a failed check produces no authority to deploy. Review [upgrade qualification](host-maintenance.md#qualify-an-existing-installation) before creating another plan. |
+| Worker / backup / restore | With an ID, run `./maintenance.sh logs OPERATION_ID`. Without one, ask the host administrator to inspect the protected operation directory and corresponding systemd unit **before** launching anything else. Check the last durable stage, writer/replica map, namespace/PVC identity and safety receipts. Do not resume writers, delete the namespace or replay a restore based on an error string. |
+
+### Maintainer error inventory and evidence
+
+From the reviewed source checkout, run:
+
+```bash
+uv run --python 3.12 --script tools/installer_error_inventory.py --check
+uv run --python 3.12 --script tools/installer_error_inventory.py --json
+```
+
+This parses the tracked installer entry points, shared scripts, host workers and
+manifest shell blocks as **source**, never an installation's configuration or
+logs. JSON entries give file, line, function, unevaluated expression, kind and
+action family; the family gives actor, next step and verification. It includes
+formatted messages, shell commands whose failures propagate, standalone Python
+calls/guards/exception handlers, literal heredocs and inline shell/Python
+commands. Potential propagation sites may succeed, be handled, or refer to the
+same error. Counts are not unique failures. Dynamic program bodies, implicit
+interpreter failures, API/server messages and third-party executable internals
+cannot be exhaustively enumerated by static inspection. Use the stage's safe
+escalation rather than guessing their meaning. Bundled optional example skills
+and test fixtures are not installer runtime entry points.
+
+Each entry is marked **static**, not executed. The baseline pins reviewed file
+hashes and counts; changed sources or new entry points require another review.
+After inspecting the full inventory, the no-argument command emits the new
+baseline for `tests/installer-error-baseline.json`. Do not refresh it merely to
+make CI pass.
+
+| Behavior exercised | Local evidence (no Kubernetes cluster) |
+|---|---|
+| Partial malformed config stops before kubectl; preflight vs partial apply; failed Secret observation | `python3 tests/atomic-config.py`; `python3 tests/installer-errors.py` |
+| Missing, stale or invalid registration; administrator handoff; enrollment before verification | `python3 tests/maintenance-contract.py`; `python3 tests/enrollment-journey.py` |
+| Observed credential disagreement vs unavailable probe | `bash tests/api-key-convergence.sh`; `bash tests/browser-cdp-convergence.sh` |
+| Unverified vs ineligible recovery points; interrupted safety checkpoint, expiry before deletion, restore receipts | `python3 tests/velero-recovery.py` |
+| Plan inputs, publisher errors, immutable worker/binding and stale-plan checks | `python3 tests/host-maintenance.py`; `python3 tests/host-provisioning.py`; `python3 tests/host-recovery.py` |
+
+These tests do not establish native sudo/systemd, Kubernetes, Velero or application
+acceptance. In particular, do not infer a live two-volume backup, restore or
+upgrade from the simulated tests or a green release contract.
+
 ## Credentials cannot be found
 
 The installer applies credentials directly to Kubernetes Secrets and does not store them locally. An authorized operator can retrieve the current values from a trusted terminal with:

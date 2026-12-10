@@ -77,7 +77,7 @@ def main():
         print('\n'.join(report(*latest_release())))
     except (OSError, ValueError, TypeError, subprocess.SubprocessError) as err:
         # Never echo HTTP response bodies or credential-helper diagnostics.
-        print(f'Unable to check the published installer release ({type(err).__name__}). No changes made.', file=sys.stderr)
+        print(f'Unable to check the published installer release ({type(err).__name__}). No changes made. As checkout owner, verify GitHub release and Git access, then rerun ./maintenance.sh check-release; do not force alignment.', file=sys.stderr)
         return 1
     return 0
 

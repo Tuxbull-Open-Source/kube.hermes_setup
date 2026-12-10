@@ -37,6 +37,10 @@ class RecoveryError(RuntimeError):
     public_safe = True
 
 
+class ObservationError(RecoveryError):
+    """The observation failed; this does not establish a negative eligibility result."""
+
+
 def require(ok, message):
     if not ok:
         raise RecoveryError(message)
@@ -119,9 +123,9 @@ class RecoveryBackend:
                                     timeout=timeout, env={'PATH': '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
                                                           'HOME': '/root', 'LANG': 'C.UTF-8'})
         except (OSError, subprocess.SubprocessError):
-            raise RecoveryError('Recovery command could not complete; inspect private diagnostics') from None
+            raise ObservationError('Recovery command could not complete; inspect private diagnostics') from None
         if result.returncode != 0:
-            error = RecoveryError('Recovery command failed; inspect protected operation diagnostics when available')
+            error = ObservationError('Recovery command failed; inspect protected operation diagnostics when available')
             error.private_command_failure = {'argv': argv, 'returncode': result.returncode,
                                              'stdout': result.stdout, 'stderr': result.stderr}
             raise error
@@ -132,7 +136,7 @@ class RecoveryBackend:
             return json.loads(self._run(self.K + (['-n', ns] if ns else []) +
                                         ['get', kind] + ([name] if name else []) + ['-o', 'json']))
         except (ValueError, TypeError):
-            raise RecoveryError('Invalid Kubernetes response') from None
+            raise ObservationError('Invalid Kubernetes response') from None
 
     def _items(self, kind, ns=None):
         return self._get(kind, ns=ns).get('items', [])
@@ -544,6 +548,8 @@ done'''
             try:
                 self.eligible(name, ns)
                 eligible = True
+            except ObservationError:
+                eligible = None
             except RecoveryError:
                 eligible = False
             s = b.get('status', {})
@@ -555,7 +561,8 @@ done'''
                            'startedAt': utc_timestamp(s.get('startTimestamp')),
                            'completedAt': utc_timestamp(s.get('completionTimestamp')),
                            'namespaceSelected': True, 'completedFilesystemVolumes': completed,
-                           'eligible': eligible, 'restoreTestEvidence': 'not recorded by listing',
+                           'eligible': eligible, 'eligibilityState': {True: 'eligible', False: 'ineligible', None: 'unverified'}[eligible],
+                            'restoreTestEvidence': 'not recorded by listing',
                            'warnings': s.get('warnings', 0), 'errors': s.get('errors', 0)})
         return sorted(result, key=lambda b: b['name'])
 

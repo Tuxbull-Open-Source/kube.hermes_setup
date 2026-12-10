@@ -38,12 +38,19 @@ host_run() {
         if [[ ${*: -1} == plan || ${*: -1} == render ]]; then
           printf '%s\n' 'The plan was not verified. Check the exact configured publisher versions without edits:' '  ./maintenance.sh review-pins' >&2
         fi ;;
+      *'publisher release verification failed'*|*'registry digest verification failed'*|*'differs from publisher tag'*|*'run ./maintenance.sh review-pins.'*) : ;;  # Already actionable.
       *'a password is required'*|*'a terminal is required'*)
         printf '%s\n' 'sudo needs authentication. In an interactive host terminal run ./maintenance.sh status. If it is denied, check sudo -l with your administrator.' >&2 ;;
       *'Command failed: kubectl'*)
         printf '%s\n' 'The worker Kubernetes request failed; this alone does not prove an RBAC denial. Ask the administrator to verify API reachability and access to the bound namespace using the worker kubeconfig, not your interactive context.' >&2 ;;
       *'sudo:'*|*'is not allowed to execute'*|*'is not in the sudoers'*)
         printf '%s\n' 'Host helper could not run via sudo. In your host terminal run: sudo -l' "If access is denied, ask your administrator to check permission for $HOST_HELPER. Do not rerun the checkout script as root." >&2 ;;
+      *)
+        if [[ -z $msg && ${*: -1} == status ]]; then
+          printf '%s\n' 'Status did not verify workload health. As checkout owner, run ./doctor.sh against the configured namespace.' >&2
+        else
+          printf '%s\n' 'Ask the host administrator to inspect the protected operation state and first failure. If an operation ID was issued, check ./maintenance.sh logs OPERATION_ID. Do not replay a worker or change a binding to clear an unknown failure.' >&2
+        fi ;;
     esac
   fi
   return "$rc"
@@ -304,7 +311,7 @@ status() {
 
 get_secret_value() {
   local secret="$1" key="$2" encoded
-  encoded="$(kubectl -n "$HERMES_NAMESPACE" get secret "$secret" -o "jsonpath={.data['$key']}")"
+  encoded="$(kubectl -n "$HERMES_NAMESPACE" get secret "$secret" -o "jsonpath={.data['$key']}" 2>/dev/null)" || fail "Unable to read Secret $secret; verify namespace and read access before changing credentials"
   [[ -n "$encoded" ]] || fail "Missing credential: secret=$secret key=$key"
   printf '%s' "$encoded" | base64 -d || fail "Unable to decode credential: secret=$secret key=$key"
 }
@@ -648,17 +655,23 @@ for pod in json.load(sys.stdin).get("items", []):
       [ -x "$PY" ] || PY=/app/venv/bin/python
       "$PY" -c '\''
 import os
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 value = os.environ.get("API_SERVER_KEY", os.environ.get("HERMES_API_KEY", ""))
 url = os.environ.get("HERMES_API_URL", os.environ.get("GATEWAY_HEALTH_URL", "http://hermes-agent:8642")).rstrip("/") + "/health/detailed"
 request = Request(url, headers={"Authorization": f"Bearer {value}"})
-with urlopen(request, timeout=10) as response:
-    if response.status != 200:
-        raise SystemExit(f"health endpoint returned HTTP {response.status}")
-print("ok")
+try:
+    with urlopen(request, timeout=10) as response:
+        if response.status != 200:
+            raise SystemExit(f"health endpoint returned HTTP {response.status}")
+    print("ok")
+except HTTPError as exc:
+    if exc.code not in (401, 403): raise
+    print("denied")
 '\''
     ' 2>/dev/null || true)"
-    [[ "$runtime_health" == ok ]] || fail "$app internal API bearer authentication failed after reconciliation"
+    [[ $runtime_health != denied ]] || fail "$app internal API bearer authentication failed after reconciliation"
+    [[ $runtime_health == ok ]] || fail "$app authentication probe unavailable after reconciliation; check exec and service reachability before changing credentials"
   done
 
   current_revision="$(kubectl -n "$HERMES_NAMESPACE" get secret hermes-api-server -o jsonpath='{.metadata.resourceVersion}')" \
@@ -674,7 +687,7 @@ print("ok")
 
 reconcile_browser_token() {
   local source='' snapshot token_revision cdp_revision encoded_url current_token_revision current_cdp_revision
-  local script reconcile_request patch app pod runtime_result attempt stable=false
+  local script reconcile_request patch app pod runtime_result attempt stable=false secret_pair
   local helper_pod=hermes-browser-token-reconcile
   local -a deployments=()
   while (($#)); do
@@ -711,7 +724,8 @@ reconcile_browser_token() {
   kubectl -n "$HERMES_NAMESPACE" wait --for=condition=Ready "pod/$helper_pod" --timeout=120s >/dev/null
 
   for attempt in 1 2 3; do
-    snapshot="$(kubectl -n "$HERMES_NAMESPACE" get secret hermes-browser-token hermes-browser-cdp -o json | python3 -c '
+    secret_pair=$(kubectl -n "$HERMES_NAMESPACE" get secret hermes-browser-token hermes-browser-cdp -o json 2>/dev/null) || fail 'Cannot read the Browserless Secret pair; verify both read permissions before diagnosing disagreement'
+    snapshot="$(printf '%s' "$secret_pair" | python3 -c '
 import base64
 import binascii
 import json
@@ -743,7 +757,8 @@ cdp_revision = cdp_item.get("metadata", {}).get("resourceVersion", "")
 if not all(isinstance(value, str) and value for value in (token_revision, cdp_revision, encoded_url)):
     raise SystemExit(1)
 print(f"{token_revision}\t{cdp_revision}\t{encoded_url}", end="")
-')" || fail 'Browserless token and CDP Secrets are malformed or disagree'
+')" || fail 'Browserless token and CDP Secrets are malformed or disagree; stop and have the administrator identify the authoritative pair'
+    unset secret_pair
     IFS=$'\t' read -r token_revision cdp_revision encoded_url <<<"$snapshot"
     unset snapshot
     [[ "$token_revision" =~ ^[A-Za-z0-9._:-]+$ && "$cdp_revision" =~ ^[A-Za-z0-9._:-]+$ ]] \

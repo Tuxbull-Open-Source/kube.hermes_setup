@@ -267,7 +267,7 @@ absence or safe resume cannot be established, writers remain stopped and private
 recovery metadata identifies the interrupted operation.
 
 The listing distinguishes namespace selection, completed filesystem volume records
-and eligibility for this repository's recovery protocol. Cluster-wide/scheduled
+and eligibility for this repository's recovery protocol. `eligibilityState: unverified` with `eligible: null` means the backend could not read required evidence; it does not mean the backup failed. The administrator checks worker access and Velero availability before repeating `./maintenance.sh list-backups`. Cluster-wide/scheduled
 backups may select the namespace without being eligible. Unsealed, incomplete,
 expired, foreign-instance or incompatible legacy backups are never silently
 adopted. Listings do not claim application-level restore testing.

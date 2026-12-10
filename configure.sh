@@ -13,6 +13,13 @@ ANSWERS_FILE="${HERMES_CONFIGURATION_ANSWERS:-$ROOT_DIR/configuration_answers}"
 RUN_INSTALLER=true
 FROM_ANSWERS=false
 USE_ANSWER_DEFAULTS=false
+wizard_exit() {
+  local rc=$?
+  if ((rc)); then
+    printf '%s\n' 'As checkout owner, review the first error and your private answers and paths. Verify with the same wizard options plus --no-install before installing. Never delete an unrecognized configuration directory.' >&2
+  fi
+}
+trap wizard_exit EXIT
 
 usage() {
   cat <<'EOF'
@@ -749,6 +756,7 @@ printf '\n'
 
 installer_cmd="HERMES_INSTALL_LIB_ONLY=false ENV_FILE=$(printf '%q' "$ENV_OUT") $(printf '%q' "$ROOT_DIR/install.sh")"
 if [[ "$RUN_INSTALLER" == true ]] && ask_yes_no 'Run install.sh now?' false; then
+  trap - EXIT  # The installer owns the next phase and reports its own failure.
   HERMES_INSTALL_LIB_ONLY=false ENV_FILE="$ENV_OUT" DASHBOARD_AUTH_PASSWORD="$DASHBOARD_AUTH_PASSWORD" "$ROOT_DIR/install.sh"
 else
   printf 'Run the installer with:\n  %s\n' "$installer_cmd"
