@@ -111,6 +111,11 @@ start = script.index('upsert_runtime_env() {')
 marker = 'if [ -n "$BROWSER_CDP_URL" ]; then\n  sync_profile_runtime_env BROWSER_CDP_URL "$BROWSER_CDP_URL"\nfi'
 end = script.index(marker, start) + len(marker)
 snippet = script[start:end].replace('/opt/data', shlex.quote(runtime_home))
+# The production ownership contract is asserted above. This snippet runs as the
+# unprivileged test runner; its temporary files must retain the fixture owner.
+ownership = 'chown 10000:10000 "$tmp_env"'
+assert snippet.count(ownership) == 2
+snippet = snippet.replace(ownership, 'chown --reference=' + shlex.quote(runtime_home) + ' "$tmp_env"')
 open(output, 'w').write('set -eu\n' + snippet + '\n')
 PY
 API_SERVER_KEY="$api_key" BROWSER_CDP_URL='ws://hermes-browser:3000/chromium?token=test-browser-token' \
