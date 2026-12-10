@@ -603,24 +603,34 @@ done'''
         self.preflight(ns)
         self.diagnostics(ns, folder / 'diagnostics')
         self._archive_scope(name, meta, folder)
-        safety, _ = self._checkpoint(ns, folder / 'safety', safety_only=True)
-        self._validated_checkpoint(safety, ns, safety_only=True)
-        self.eligible(name, ns)  # May have expired during the safety checkpoint.
-        self.preflight(ns)
         rname = 'hermes-restore-' + uuid.uuid4().hex
-        state = {'backup': name, 'safetyBackup': safety, 'restore': rname,
-                 'stage': 'prepared', 'reenrollmentRequired': True}
-        save(folder / 'restore-state.json', state)
-        self._modifier(rname, ns)
+        state = {'operation': folder.name, 'backup': name, 'safetyBackup': None, 'restore': rname,
+                 'stage': 'capturing-safety', 'lastObservedWriters': 'unknown',
+                 'namespaceDeletionAttempted': False, 'reenrollmentRequired': True}
+        def stage(label):
+            state['stage'] = label
+            save(folder / 'restore-state.json', state)
+        stage('capturing-safety')  # Durable before any writer is stopped.
         try:
+            safety, _ = self._checkpoint(ns, folder / 'safety', safety_only=True)
+            state.update(safetyBackup=safety, lastObservedWriters='stopped at safety capture')
+            stage('rechecking-target')
+            self._validated_checkpoint(safety, ns, safety_only=True)
+            self.eligible(name, ns)  # May have expired during the safety checkpoint.
+            self.preflight(ns)
+            stage('creating-restore-modifier')
+            self._modifier(rname, ns)
+            stage('pre-delete-checks')
             # Safety capture left writers stopped; recheck before replacement.
             current = self.preflight(ns)
             save(folder / 'pre-delete-replicas.json', current)
-            require(all(v == 0 for v in current['replicas'].values()),
-                    'Writers restarted after safety capture; preserve state for manual recovery')
+            if any(v != 0 for v in current['replicas'].values()):
+                state['lastObservedWriters'] = 'nonzero replicas before deletion'
+                raise RecoveryError('Writers restarted after safety capture; preserve state for manual recovery')
             self._wait(lambda: self._quiet(ns))
             self._identity(ns)
             require(not self._active(), 'Conflicting Velero operation')
+            state['namespaceDeletionAttempted'] = True  # Intent persisted before issuing the API request.
             state['stage'] = 'deleting-namespace'
             save(folder / 'restore-state.json', state)
             self._run(self.K + ['delete', 'namespace', ns, '--wait=true', '--timeout=600s'], timeout=630)
@@ -661,6 +671,8 @@ done'''
             state['stage'] = 'resuming-restored-workloads'
             save(folder / 'restore-state.json', state)
             self._resume(restored)
+            state['lastObservedWriters'] = 'resume verified'
+            stage('checking-modifier-cleanup')
             self._run(self.K + ['-n', self.velero_namespace, 'delete', 'configmap', rname, '--ignore-not-found=true'])
             require(not any(c['metadata']['name'] == rname for c in self._items('configmaps', self.velero_namespace)),
                     'Restore modifier cleanup incomplete')
@@ -669,6 +681,26 @@ done'''
                           applicationAcceptanceRequired=True, sampleHashes='matched')
             save(folder / 'restore-state.json', result)
             return result
-        except BaseException:
-            save(folder / 'restore-failure.json', dict(state, manualRecoveryRequired=True))
-            raise RecoveryError('Restore failed; inspect private state and safety backup; do not retry automatically') from None
+        except BaseException as exc:
+            # Keep raw subprocess output out of the public worker handoff. A failed
+            # safety capture may have its own more recent, private writer receipt.
+            if state['stage'] == 'capturing-safety':
+                try:
+                    receipt = json.loads((folder / 'safety/safety-state.json').read_text())
+                except (OSError, ValueError):
+                    receipt = None
+                if isinstance(receipt, dict):
+                    if receipt.get('writersStopped') is True:
+                        state['lastObservedWriters'] = 'stopped at safety capture'
+                    if valid_name(receipt.get('backup')):
+                        state['attemptedSafetyBackup'] = receipt['backup']  # May not exist or be sealed.
+            cause = str(exc) if isinstance(exc, RecoveryError) else 'protected diagnostic required'
+            operation = folder.name if re.fullmatch(r'checkout-[a-f0-9]{24}-[a-f0-9]{12}', folder.name) else 'see operation journal'
+            state['manualRecoveryRequired'] = True
+            save(folder / 'restore-failure.json', state)
+            save(folder / 'restore-state.json', state)
+            raise RecoveryError(f"Restore operation {operation} stopped during {state['stage']}: {cause}; last writer observation: "
+                                f"{state['lastObservedWriters']}; namespace deletion requested or possibly issued: "
+                                f"{state['namespaceDeletionAttempted']}. Host administrator: check live writers, namespace identity, "
+                                'restore-failure.json and safety/safety-state.json for this operation. '
+                                'Do not resume writers or retry automatically.') from None

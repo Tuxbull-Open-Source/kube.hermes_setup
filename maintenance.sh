@@ -142,13 +142,8 @@ if [[ ! -f "$DEFAULT_ENV_FILE" && -f "$ROOT_DIR/current_config/hermes.env" ]]; t
 fi
 ENV_FILE="${ENV_FILE:-$DEFAULT_ENV_FILE}"
 parse_env_file() {
-  local key encoded value
-  while IFS=$'\t' read -r key encoded; do
-    [[ -n "$key" ]] || continue
-    value="$(printf '%s' "$encoded" | base64 -d)" || { printf 'ERROR: unable to decode environment setting %s\n' "$key" >&2; exit 1; }
-    printf -v "$key" '%s' "$value"
-    export "$key"
-  done < <(python3 - "$ENV_FILE" <<'PY'
+  local key encoded value parsed
+  if ! parsed=$(python3 - "$ENV_FILE" <<'PY'
 import base64, shlex, sys
 path = sys.argv[1]
 try:
@@ -172,7 +167,16 @@ try:
 except OSError as exc:
     raise SystemExit(f"unable to read environment file: {exc}")
 PY
-  )
+  ); then
+    printf 'As checkout owner, correct the reported line in %s privately before retrying. No Kubernetes command was run.\n' "$ENV_FILE" >&2
+    return 1
+  fi
+  while IFS=$'\t' read -r key encoded; do
+    [[ -n "$key" ]] || continue
+    value="$(printf '%s' "$encoded" | base64 -d)" || { printf 'ERROR: unable to decode environment setting %s\n' "$key" >&2; exit 1; }
+    printf -v "$key" '%s' "$value"
+    export "$key"
+  done <<< "$parsed"
 }
 read_runtime_env=true
 if [[ ${HERMES_MAINTAIN_LIB_ONLY:-false} != true ]]; then

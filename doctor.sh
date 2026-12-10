@@ -15,16 +15,8 @@ fi
 ENV_FILE="${ENV_FILE:-$DEFAULT_ENV_FILE}"
 readonly DOCTOR_LIB_ONLY_FROM_PROCESS="${HERMES_DOCTOR_LIB_ONLY:-false}"
 parse_env_file() {
-  local key encoded value
-  while IFS=$'\t' read -r key encoded; do
-    [[ -n "$key" ]] || continue
-    # Diagnostic kubectl must keep the caller's native config selection.
-    # HOME also determines kubectl's default when KUBECONFIG is unset/empty.
-    [[ "$key" == KUBECONFIG || "$key" == HOME ]] && continue
-    value="$(printf '%s' "$encoded" | base64 -d)" || { printf 'ERROR: unable to decode environment setting %s\n' "$key" >&2; exit 1; }
-    printf -v "$key" '%s' "$value"
-    export "$key"
-  done < <(python3 - "$ENV_FILE" <<'PY'
+  local key encoded value parsed
+  if ! parsed=$(python3 - "$ENV_FILE" <<'PY'
 import base64, shlex, sys
 path = sys.argv[1]
 try:
@@ -48,7 +40,19 @@ try:
 except OSError as exc:
     raise SystemExit(f"unable to read environment file: {exc}")
 PY
-  )
+  ); then
+    printf 'As checkout owner, correct the reported line in %s privately before retrying. No Kubernetes command was run.\n' "$ENV_FILE" >&2
+    return 1
+  fi
+  while IFS=$'\t' read -r key encoded; do
+    [[ -n "$key" ]] || continue
+    # Diagnostic kubectl must keep the caller's native config selection.
+    # HOME also determines kubectl's default when KUBECONFIG is unset/empty.
+    [[ "$key" == KUBECONFIG || "$key" == HOME ]] && continue
+    value="$(printf '%s' "$encoded" | base64 -d)" || { printf 'ERROR: unable to decode environment setting %s\n' "$key" >&2; exit 1; }
+    printf -v "$key" '%s' "$value"
+    export "$key"
+  done <<< "$parsed"
 }
 [[ -f "$ENV_FILE" ]] && { command -v python3 >/dev/null 2>&1 || { printf 'ERROR: Missing required command: python3\n' >&2; exit 1; }; command -v base64 >/dev/null 2>&1 || { printf 'ERROR: Missing required command: base64\n' >&2; exit 1; }; parse_env_file; }
 HERMES_BOOTSTRAP_PROFILE="${HERMES_BOOTSTRAP_PROFILE-personal-assistant}"
