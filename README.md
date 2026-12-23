@@ -1,5 +1,13 @@
 # kube.hermes_setup
 
+> [!IMPORTANT]
+> **This project is no longer maintained.** Development continues in [kube.hermes_setup_v1](https://github.com/Tuxbull-Open-Source/kube.hermes_setup_v1), the current installer for Hermes Agent 1.x. Its simpler architecture uses the official Hermes Agent image with the integrated Webapp instead of a separate WebUI deployment.
+>
+> **How to migrate**
+> 1. Deploy a fresh instance with `kube.hermes_setup_v1`.
+> 2. Give the new agent temporary, read-only access to the data it needs from the old installation.
+> 3. Ask the new agent to migrate your selected data and settings. Verify the result before retiring the old instance, then revoke the temporary access.
+
 > [!WARNING]
 > **Proof of concept — lab and agent experimentation only. Never use in production environments.**
 > This project is intended for rapid deployment and evaluation of setups, not as a turnkey production platform. Upgrading an existing, customized Hermes Agent installation can require substantial experience with Kubernetes and Hermes Agent. Do not use this project unless you are willing to learn how the underlying system works.
